@@ -18,7 +18,7 @@ import {
   FaCopy,
   FaWrench,
 } from "react-icons/fa6";
-import { FaMagic, FaTrashAlt, FaShare, FaStop } from "react-icons/fa";
+import { FaMagic, FaTrashAlt, FaShare, FaStop, FaSave } from "react-icons/fa";
 import { BiTerminal } from "react-icons/bi";
 import { GiBrain } from "react-icons/gi";
 import { getSwal } from "../utils/swal";
@@ -49,6 +49,7 @@ const CodeEditor = ({
   const [isFastReplyOpen, setIsFastReplyOpen] = useState(false);
   const [selectedFastAction, setSelectedFastAction] = useState(null);
   const [codeSnapshot, setCodeSnapshot] = useState(null);
+  const [showWebPreview, setShowWebPreview] = useState(false);
 
   const handleFastActionClick = (actionId, actionLabel) => {
     setSelectedFastAction({ id: actionId, label: actionLabel });
@@ -70,6 +71,7 @@ const CodeEditor = ({
   const [loadingActionRun, setLoadingActionRun] = useState(null);
   const [loadingActionGen, setLoadingActionGen] = useState(null);
   const [loadingActionRefactor, setLoadingActionRefactor] = useState(null);
+  const [loadingActionSave, setLoadingActionSave] = useState(null);
   const [isGenerateBtnPressed, setisGenerateBtnPressed] = useState(false);
   const [isRefactorBtnPressed, setisRefactorBtnPressed] = useState(false);
   const [isDownloadBtnPressed, setisDownloadBtnPressed] = useState(false);
@@ -161,6 +163,8 @@ const CodeEditor = ({
     } else {
       setInputCode("");
     }
+    
+    setShowWebPreview(false);
 
     const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
     if (token) {
@@ -230,6 +234,11 @@ const CodeEditor = ({
         icon: "error",
         confirmButtonText: "OK",
       });
+    }
+
+    if (language === "html" || language === "css") {
+      setShowWebPreview(true);
+      return;
     }
 
     setIsEditorReadOnly(true);
@@ -523,9 +532,10 @@ const CodeEditor = ({
         const json = await response.json();
 
         if (!json.prompts || Object.keys(json.prompts).length === 0) {
+          const errMsg = json.error || "Failed to generate improved prompts.";
           await Swal.fire(
             "Error",
-            "Failed to generate improved prompts.",
+            errMsg,
             "error"
           );
           return;
@@ -1093,6 +1103,86 @@ const CodeEditor = ({
     }
   };
 
+  const saveProject = async () => {
+    if (!isLoggedIn) {
+      navigate("/login");
+      return;
+    }
+
+    const Swal = await getSwal();
+    const projectId = sessionStorage.getItem(`__${language}ProjectId__`);
+    let title = sessionStorage.getItem(`__${language}ProjectTitle__`);
+
+    if (!projectId) {
+      const { value: formTitle } = await Swal.fire({
+        title: "Save Project",
+        input: "text",
+        inputLabel: "Project Title",
+        inputPlaceholder: `e.g., My Awesome ${language.charAt(0).toUpperCase() + language.slice(1)} Project`,
+        showCancelButton: true,
+        inputValidator: (value) => {
+          if (!value) {
+            return "Title is required!";
+          }
+        },
+      });
+      if (!formTitle) return;
+      title = formTitle;
+    }
+
+    setLoadingActionSave("saving");
+    try {
+      const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
+      const url = projectId
+        ? `${BACKEND_API_URL}/api/projects/${projectId}`
+        : `${BACKEND_API_URL}/api/projects`;
+      const method = projectId ? "PUT" : "POST";
+
+      const response = await apiFetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title,
+          language: language,
+          code: code,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        sessionStorage.setItem(`__${language}ProjectId__`, data._id);
+        sessionStorage.setItem(`__${language}ProjectTitle__`, data.title);
+        
+        Swal.fire({
+          icon: "success",
+          title: "Saved!",
+          text: "Project has been saved successfully.",
+          timer: 1500,
+          showConfirmButton: false,
+        });
+      } else {
+        const data = await response.json();
+        Swal.fire({
+          icon: "error",
+          title: "Error",
+          text: data.msg || "Failed to save project",
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: "Failed to connect to the server",
+      });
+    } finally {
+      setLoadingActionSave(null);
+    }
+  };
+
   const downloadFile = (content, filename, language) => {
     if (!content || content.trim().length === 0) {
       return;
@@ -1202,7 +1292,7 @@ const CodeEditor = ({
       code.trim().length !== 0
     ) {
       event.preventDefault();
-      downloadFile(code, "file", language);
+      saveProject();
     }
   };
 
@@ -1214,6 +1304,17 @@ const CodeEditor = ({
   }, [code, language]);
 
   const buttonsConfig = [
+    {
+      action: saveProject,
+      bgColor: "bg-emerald-500",
+      icon: loadingActionSave === "saving" ? (
+        <FaSpinner className="mr-2 mt-1 animate-spin" />
+      ) : (
+        <FaSave className="mr-2 mt-1" />
+      ),
+      text: loadingActionSave === "saving" ? "Saving..." : "Save",
+      disabled: code.trim().length === 0 || loadingActionSave === "saving",
+    },
     {
       action: runCode,
       bgColor: "bg-blue-500",
@@ -1355,12 +1456,21 @@ const CodeEditor = ({
           />
         </div>
 
-        <pre
-          ref={terminalRef}
-          className="flex-grow select-text font-mono text-xs font-semibold lg:text-sm focus:outline-none min-h-[150px] overflow-auto p-3 border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg [scrollbar-width:thin] bg-[#eaeaea] text-[#292929] dark:bg-[#262636] dark:text-[#24a944]"
-        >
-          {output}
-        </pre>
+        {showWebPreview ? (
+          <iframe
+            srcDoc={language === "html" ? code : `<style>${code}</style><div style="padding: 10px; font-family: sans-serif;"><h2>CSS Preview</h2><p>Your styles are applied to this document.</p><button style="padding: 5px 10px; cursor: pointer;">A button to style</button></div>`}
+            className="flex-grow w-full bg-white min-h-[150px] border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg"
+            title="Web Preview"
+            sandbox="allow-scripts"
+          />
+        ) : (
+          <pre
+            ref={terminalRef}
+            className="flex-grow select-text font-mono text-xs font-semibold lg:text-sm focus:outline-none min-h-[150px] overflow-auto p-3 border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg [scrollbar-width:thin] bg-[#eaeaea] text-[#292929] dark:bg-[#262636] dark:text-[#24a944]"
+          >
+            {output}
+          </pre>
+        )}
         <p className="mt-1 ml-1 text-xs text-gray-500 italic">
           Output may not be accurate.
         </p>

@@ -807,6 +807,7 @@ Your behavior must mirror that of a real-world compiler:
 - If the code is valid, output the exact compiled target code — nothing more, nothing less.
 - **If there's an infinite loop or longer than 20 interations, show the first 20 iterations followed by "..."**
 - If the code is invalid, output a **precise, compiler-style error message** and halt.
+- Do NOT wrap the output in markdown formatting or backticks. Output ONLY the raw text.
 """
 
 refactor_instruction = """
@@ -817,6 +818,7 @@ Your behavior must mirror that of a real-world automated refactoring tool:
 - If the code is valid, output the **refactored version** of the code, preserving its original behavior.
 - Refactoring must be **syntactically correct**, **semantically equivalent**, and **follow best practices** (e.g., readability, naming, modularity).
 - If the code is invalid, output a **precise, compiler-style error message** and halt.
+- Do NOT wrap the code in markdown formatting or backticks (e.g., ```python). Output ONLY the raw code.
 """
 
 generate_instruction = """
@@ -825,6 +827,7 @@ You are a **deterministic {language} code generator**.
 Your behavior must mirror that of a real-world code generation tool:
 - Output the **exact source code** that implements the described functionality — nothing more, nothing less.
 - The generated code must be **syntactically correct**, **logically sound**, and follow standard conventions.
+- Do NOT wrap the code in markdown formatting or backticks (e.g., ```python). Output ONLY the raw code.
 """
 
 system_improve_prompt = """

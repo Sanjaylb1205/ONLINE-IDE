@@ -1,16 +1,5 @@
 const axios = require('axios');
-
-async function testWandbox() {
-    try {
-        const response = await axios.post('https://wandbox.org/api/compile.json', {
-            compiler: 'cpython-3.10.2',
-            code: 'name = input()\nprint("Hello", name)',
-            stdin: 'Naveen'
-        });
-        console.log(response.data);
-    } catch (e) {
-        console.error(e.response ? e.response.data : e.message);
-    }
-}
-
-testWandbox();
+const url = 'https://wandbox.org/api/compile.json';
+axios.post(url, { compiler: 'cpython-3.10.6', code: 'print("hello wandbox")' })
+  .then(res => console.log('WANDBOX SUCCESS', res.data))
+  .catch(err => console.log('WANDBOX ERROR', err.message));

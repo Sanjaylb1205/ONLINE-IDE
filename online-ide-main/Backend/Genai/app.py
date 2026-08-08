@@ -166,7 +166,10 @@ def bounded_stream(generate_fn, timeout=STREAM_TIMEOUT_SECONDS):
             yield chunk
     except Exception as e:
         logging.error(f"Stream error: {e}", exc_info=True)
-        yield "\n__STREAM_ERROR__: Connection interrupted. Please retry.\n"
+        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+            yield "\n__STREAM_ERROR__: Gemini API Quota Exceeded. Please check your API key and billing limits.\n"
+        else:
+            yield "\n__STREAM_ERROR__: Connection interrupted. Please retry.\n"
 
 
 gemini_model = os.getenv("GEMINI_MODEL")
@@ -609,7 +612,12 @@ def improve_prompt():
 
         return jsonify({"prompts": parsed})
     except Exception as e:
+        from werkzeug.exceptions import HTTPException
+        if isinstance(e, HTTPException):
+            raise
         logging.error(f"Error in /improve-prompt endpoint: {e}")
+        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+            return jsonify({"error": "Gemini API Quota Exceeded. Please check your API key and billing limits."}), 500
         return jsonify({"error": str(e)}), 500
 
 

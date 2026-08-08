@@ -143,6 +143,8 @@ router.post('/stream', verifyAuth, async (req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Transfer-Encoding', 'chunked');
 
+    let fullResponse = '';
+
     if (provider === 'gemini') {
       if (!process.env.GOOGLE_API_KEY) {
          res.write("Error: Gemini API key not configured on server.");
@@ -242,6 +244,11 @@ router.post('/quick-action', verifyAuth, async (req, res) => {
     res.setHeader('Transfer-Encoding', 'chunked');
 
     const systemInstruction = "You are a strict, deterministic personal AI coding assistant embedded within an online IDE. Be accurate, concise, and helpful. When performing actions that modify code (Fix, Optimize, Refactor, Generate Tests), you MUST output the resulting code inside exactly ONE markdown code block. Do not hallucinate external context. Provide only the necessary explanation followed by the code block.";
+    
+    let prompt = `Action requested: ${action}\nLanguage: ${language}\n\n`;
+    if (code) prompt += `Code:\n\`\`\`${language}\n${code}\n\`\`\`\n\n`;
+    if (output) prompt += `Execution Output:\n\`\`\`\n${output}\n\`\`\`\n\n`;
+    if (error) prompt += `Error:\n\`\`\`\n${error}\n\`\`\`\n\n`;
     
     let fullResponse = '';
 

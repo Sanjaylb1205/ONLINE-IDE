@@ -14,7 +14,8 @@ const getLanguageIcon = (language) => {
   switch(language?.toLowerCase()) {
     case 'python': return <BsFiletypePy className="text-green-500" />;
     case 'javascript': return <BsFiletypeJs className="text-yellow-400" />;
-    case 'htmlcssjs': return <BsFiletypeHtml className="text-orange-500" />;
+    case 'html': return <BsFiletypeHtml className="text-orange-500" />;
+    case 'css': return <BsFiletypeCss className="text-blue-500" />;
     case 'cpp': return <SiCplusplus className="text-blue-500" />;
     case 'c': return <SiC className="text-blue-400" />;
     case 'java': return <FaJava className="text-orange-600" />;
@@ -116,6 +117,8 @@ const Files = () => {
     if (file.name.endsWith(".cpp")) defaultLang = "cpp";
     if (file.name.endsWith(".c")) defaultLang = "c";
     if (file.name.endsWith(".java")) defaultLang = "java";
+    if (file.name.endsWith(".html")) defaultLang = "html";
+    if (file.name.endsWith(".css")) defaultLang = "css";
 
     const { value: language } = await Swal.fire({
       title: "Select Language",
@@ -126,7 +129,8 @@ const Files = () => {
         cpp: "C++",
         c: "C",
         java: "Java",
-        htmlcssjs: "Web (HTML/CSS/JS)",
+        html: "HTML",
+        css: "CSS",
         go: "Go",
         rust: "Rust",
         swift: "Swift",
@@ -220,6 +224,8 @@ const Files = () => {
 
   const handleOpenFile = (file) => {
     sessionStorage.setItem(`__${file.language}Code__`, file.code);
+    sessionStorage.setItem(`__${file.language}ProjectId__`, file._id);
+    sessionStorage.setItem(`__${file.language}ProjectTitle__`, file.title);
     navigate(`/${file.language}`);
   };
 

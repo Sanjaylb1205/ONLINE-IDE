@@ -7,6 +7,7 @@ import {
   SiKotlin, SiScala, SiJulia
 } from "react-icons/si";
 import { FaJava } from "react-icons/fa";
+import { FaCss3Alt } from "react-icons/fa6";
 import { BsGlobe, BsRocketTakeoff, BsShieldLock } from "react-icons/bs";
 import { TbSql } from "react-icons/tb";
 import { VscTerminalCmd } from "react-icons/vsc";
@@ -14,7 +15,8 @@ import { FiSearch, FiArrowRight } from "react-icons/fi";
 import { BsLightningChargeFill } from "react-icons/bs";
 
 const navLinks = [
-  { to: "/htmlcssjs", text: "HTML, CSS, JS", icon: <SiHtml5 className="text-xl text-orange-500" /> },
+  { to: "/html", text: "HTML", icon: <SiHtml5 className="text-xl text-orange-500" /> },
+  { to: "/css", text: "CSS", icon: <FaCss3Alt className="text-xl text-blue-500" /> },
   { to: "/python", text: "Python", icon: <SiPython className="text-xl text-green-400" /> },
   { to: "/javascript", text: "Javascript", icon: <SiJavascript className="text-xl text-yellow-400" /> },
   { to: "/c", text: "C", icon: <SiC className="text-xl text-blue-400" /> },
@@ -45,6 +47,11 @@ const NavCard = ({ to, text, icon, baseUrl }) => {
   return (
     <Link
       to={`${baseUrl}${to}`}
+      onClick={() => {
+        const lang = to.replace("/", "");
+        sessionStorage.removeItem(`__${lang}ProjectId__`);
+        sessionStorage.removeItem(`__${lang}ProjectTitle__`);
+      }}
       aria-label={`Navigate to ${text} Editor`}
       title={text}
       onMouseEnter={() => setIsHovered(true)}

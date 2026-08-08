@@ -27,9 +27,13 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-    const { title, language, code, folderId } = req.body;
+    let { title, language, code, folderId } = req.body;
     if (!title || !language || !code) {
         return res.status(400).json({ msg: 'Please provide title, language, and code' });
+    }
+
+    if (folderId === 'null' || folderId === '') {
+        folderId = null;
     }
 
     try {
@@ -43,12 +47,13 @@ router.post('/', async (req, res) => {
         await project.save();
         res.status(201).json(project);
     } catch (err) {
-        res.status(500).json({ msg: 'Server error' });
+        console.error("Error saving project:", err);
+        res.status(500).json({ msg: 'Server error', details: err.message });
     }
 });
 
 router.put('/:id', async (req, res) => {
-    const { title, language, code, folderId } = req.body;
+    let { title, language, code, folderId } = req.body;
     try {
         let project = await Project.findOne({ _id: req.params.id, userId: req.user._id });
         if (!project) return res.status(404).json({ msg: 'Project not found' });
@@ -56,12 +61,16 @@ router.put('/:id', async (req, res) => {
         if (title) project.title = title;
         if (language) project.language = language;
         if (code) project.code = code;
-        if (folderId !== undefined) project.folderId = folderId;
+        
+        if (folderId !== undefined) {
+            project.folderId = (folderId === 'null' || folderId === '') ? null : folderId;
+        }
 
         await project.save();
         res.json(project);
     } catch (err) {
-        res.status(500).json({ msg: 'Server error' });
+        console.error("Error updating project:", err);
+        res.status(500).json({ msg: 'Server error', details: err.message });
     }
 });
 

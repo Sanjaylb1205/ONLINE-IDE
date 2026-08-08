@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { BiCodeBlock } from "react-icons/bi";
 import { FiSearch, FiPlay, FiShare2, FiTrash2, FiClock, FiEdit2 } from "react-icons/fi";
 import { SiPython, SiJavascript, SiCplusplus, SiRust, SiHtml5, SiC, SiGo, SiSwift, SiRuby, SiTypescript, SiMongodb } from "react-icons/si";
+import { FaCss3Alt } from "react-icons/fa6";
 import { FaJava } from "react-icons/fa";
 import { apiFetch } from "../utils/apifetch";
 import { BACKEND_API_URL, LOCAL_STORAGE_TOKEN_KEY, TEMP_SHARE_API_URL } from "../utils/constants";
@@ -16,7 +17,8 @@ const languageIcons = {
   cpp: <SiCplusplus className="text-blue-500" />,
   c: <SiC className="text-blue-400" />,
   rust: <SiRust className="text-orange-500" />,
-  htmlcssjs: <SiHtml5 className="text-orange-500" />,
+  html: <SiHtml5 className="text-orange-500" />,
+  css: <FaCss3Alt className="text-blue-500" />,
   java: <FaJava className="text-orange-600" />,
   go: <SiGo className="text-cyan-400" />,
   swift: <SiSwift className="text-orange-500" />,
@@ -56,6 +58,8 @@ const MyCodes = () => {
 
   const handleOpenCode = (code) => {
     sessionStorage.setItem(`__${code.language}Code__`, code.code);
+    sessionStorage.setItem(`__${code.language}ProjectId__`, code._id);
+    sessionStorage.setItem(`__${code.language}ProjectTitle__`, code.title);
     navigate(`/${code.language}`);
   };
 

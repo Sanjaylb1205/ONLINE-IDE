@@ -4,7 +4,7 @@ router.use(express.json());
 const axios = require('axios');
 const { rateLimit } = require('../middlewares/rateLimit');
 
-// We use the Judge0 CE public API
+// We use the Judge0 CE public API since Piston became whitelist-only
 const JUDGE0_API_URL = "https://ce.judge0.com/submissions?base64_encoded=false&wait=true";
 
 // Mapping from our frontend language names to Judge0 language IDs
@@ -25,18 +25,18 @@ const LANGUAGE_MAP = {
     "perl": 85, // Perl 5.28.1
     "scala": 112, // Scala 3.4.2
     "sql": 82, // SQLite 3.27.2
+    "julia": 78, // Julia 1.9.3
 };
 
 router.post('/', rateLimit, async (req, res) => {
-    const { language, sourceCode, input } = req.body;
+    const { language, sourceCode, input, code: bodyCode, stdin: bodyStdin } = req.body;
 
-    if (!language || !sourceCode) {
-        return res.status(400).json({ error: "Language and sourceCode are required." });
+    const code = bodyCode || sourceCode;
+    const stdin = bodyStdin || input || "";
+
+    if (!language || !code) {
+        return res.status(400).json({ error: "Language and code are required." });
     }
-
-    // Decode base64
-    const code = Buffer.from(sourceCode, 'base64').toString('utf-8');
-    const stdin = input ? Buffer.from(input, 'base64').toString('utf-8') : '';
 
     if (language === "mongodb") {
         return res.status(400).json({ 
@@ -45,9 +45,9 @@ router.post('/', rateLimit, async (req, res) => {
         });
     }
     
-    // HTML/CSS/JS is handled by frontend iframe
-    if (language === "html" || language === "htmlcssjs") {
-        return res.status(400).json({ error: "HTML should be previewed locally." });
+    // HTML/CSS is handled by frontend iframe preview
+    if (language === "html" || language === "css") {
+        return res.status(400).json({ error: "HTML/CSS should be previewed locally." });
     }
 
     const langId = LANGUAGE_MAP[language];

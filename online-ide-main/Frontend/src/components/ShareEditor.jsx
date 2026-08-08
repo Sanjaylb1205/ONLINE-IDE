@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import NotFound from "../pages/NotFound";
 import CodeEditor from "./CodeEditor";
-import Editor from "./Editor";
 import { apiFetch } from "../utils/apifetch";
 import { getSwal } from "../utils/swal";
 import {
@@ -24,7 +23,9 @@ import {
   SiPerl,
   SiScala,
   SiJulia,
+  SiHtml5,
 } from "react-icons/si";
+import { FaCss3Alt } from "react-icons/fa6";
 import { RiJavaFill } from "react-icons/ri";
 import {
   PiFileCppFill,
@@ -38,6 +39,8 @@ import { FiClipboard } from "react-icons/fi";
 import { MdDone } from "react-icons/md";
 
 const languageIcons = {
+  html: SiHtml5,
+  css: FaCss3Alt,
   python: IoLogoPython,
   javascript: SiJavascript,
   rust: SiRust,
@@ -61,7 +64,7 @@ const languageIcons = {
 
 const isUUIDMatch = (inputString) => {
   const regex =
-    /(c|cpp|csharp|dart|go|htmlcssjs|java|javascript|julia|kotlin|mongodb|perl|python|ruby|rust|scala|sql|swift|typescript|verilog)-([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/;
+    /(c|cpp|csharp|css|dart|go|html|java|javascript|julia|kotlin|mongodb|perl|python|ruby|rust|scala|sql|swift|typescript|verilog)-([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/;
   return regex.test(inputString);
 };
 
@@ -354,24 +357,15 @@ const ShareEditor = ({ isDarkMode }) => {
         </div>
       )}
 
-      {language === "htmlcssjs" ? (
-        <Editor
-          shareIdData={shareId}
-          title={title}
-          value={code}
-          isDarkMode={isDarkMode}
-        />
-      ) : (
-        <CodeEditor
-          shareIdData={shareId}
-          title={title}
-          language={language}
-          reactIcon={icon}
-          apiEndpoint={`${GENAI_API_URL}/get-output`}
-          isDarkMode={isDarkMode}
-          defaultCode={code}
-        />
-      )}
+      <CodeEditor
+        shareIdData={shareId}
+        title={title}
+        language={language}
+        reactIcon={icon}
+        apiEndpoint={`${GENAI_API_URL}/get-output`}
+        isDarkMode={isDarkMode}
+        defaultCode={code}
+      />
     </div>
   );
 };

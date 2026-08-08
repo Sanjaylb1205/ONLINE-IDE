@@ -11,8 +11,9 @@ import {
   SiPerl,
   SiScala,
   SiJulia,
+  SiHtml5,
 } from "react-icons/si";
-import { FaGolang } from "react-icons/fa6";
+import { FaGolang, FaCss3Alt } from "react-icons/fa6";
 import { RiJavaFill } from "react-icons/ri";
 import {
   PiFileCppFill,
@@ -22,9 +23,6 @@ import {
 } from "react-icons/pi";
 import { TbBrandKotlin } from "react-icons/tb";
 import { BiLogoTypescript } from "react-icons/bi";
-import sampleHtml from "../samples/index.html?raw";
-import sampleCSS from "../samples/style.css?raw";
-import sampleJavaScript from "../samples/script.js?raw";
 import { LOCAL_STORAGE_TOKEN_KEY, GENAI_API_URL, BACKEND_API_URL } from "../utils/constants";
 
 const Register = lazy(() => import("../pages/Register"));
@@ -33,7 +31,6 @@ const ForgotPassword = lazy(() => import("../pages/ForgotPassword"));
 const Accounts = lazy(() => import("../pages/Accounts"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const NavigationLinks = lazy(() => import("../components/NavigationLinks"));
-const Editor = lazy(() => import("../components/Editor"));
 const CodeEditor = lazy(() => import("../components/CodeEditor"));
 const ShareEditor = lazy(() => import("../components/ShareEditor"));
 const PlaceholderPage = lazy(() => import("../pages/PlaceholderPage"));
@@ -44,12 +41,6 @@ const MyCodes = lazy(() => import("../pages/MyCodes"));
 const Files = lazy(() => import("../pages/Files"));
 
 const isAuthenticated = () => !!localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-
-const htmlCode = {
-  html: sampleHtml,
-  css: sampleCSS,
-  javascript: sampleJavaScript,
-};
 
 const ProtectedRoute = ({ element }) => {
   return isAuthenticated() ? element : <Navigate to="/login" />;
@@ -73,6 +64,20 @@ const LazyRoute = ({ element }) => (
 );
 
 const languages = [
+  {
+    path: "/html",
+    language: "html",
+    icon: SiHtml5,
+    getSample: () =>
+      import("../samples/html.html?raw").then((module) => module.default),
+  },
+  {
+    path: "/css",
+    language: "css",
+    icon: FaCss3Alt,
+    getSample: () =>
+      import("../samples/css.css?raw").then((module) => module.default),
+  },
   {
     path: "/python",
     language: "python",
@@ -227,14 +232,6 @@ const EditorRoutes = ({ isDarkMode }) => (
       <Route path="/ai-assistant" element={<LazyRoute element={<AIAssistant />} />} />
       <Route path="/settings" element={<LazyRoute element={<Settings />} />} />
       <Route path="/help" element={<LazyRoute element={<HelpSupport />} />} />
-      <Route
-        path="/htmlcssjs"
-        element={
-          <LazyRoute
-            element={<Editor value={htmlCode} isDarkMode={isDarkMode} />}
-          />
-        }
-      />
       <Route
         path="/:shareId"
         element={
