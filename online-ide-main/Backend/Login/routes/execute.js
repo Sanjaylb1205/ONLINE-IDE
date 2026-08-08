@@ -69,21 +69,39 @@ router.post('/', rateLimit, async (req, res) => {
         }
         
         let output = "";
-        if (runResult.stdout) output += runResult.stdout;
-        if (runResult.stderr) output += (output ? "\n" : "") + runResult.stderr;
-        if (runResult.compile_output) output += (output ? "\n" : "") + runResult.compile_output;
         
-        if (runResult.status && runResult.status.description !== "Accepted") {
-             output += (output ? "\n" : "") + `[Status: ${runResult.status.description}]`;
+        // Include stdout
+        if (runResult.stdout) {
+            output += runResult.stdout;
+        }
+        
+        // Include stderr
+        if (runResult.stderr) {
+            output += (output ? "\n" : "") + runResult.stderr;
+        }
+        
+        // Include compile errors
+        if (runResult.compile_output) {
+            output += (output ? "\n" : "") + runResult.compile_output;
+        }
+        
+        // Include status description if it's not "Accepted"
+        if (runResult.status && runResult.status.description && runResult.status.description !== "Accepted") {
+             output += (output ? "\n\n" : "") + `[Status: ${runResult.status.description}]`;
         }
 
-        // Return stdout and stderr combined or separately as needed
+        if (!output) {
+            output = "Execution completed with no output.";
+        }
+
+        // Return structured format expected by frontend
         res.status(200).json({
-            output: output,
-            stdout: runResult.stdout,
-            stderr: runResult.stderr,
+            output: output.trim(),
+            stdout: runResult.stdout || "",
+            stderr: runResult.stderr || "",
             code: runResult.status ? runResult.status.id : 0, 
-            signal: null
+            signal: null,
+            details: runResult.message || ""
         });
     } catch (error) {
         console.error("Execution engine error:", error.response?.data || error.message);
