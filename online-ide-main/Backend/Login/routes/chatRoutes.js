@@ -3,7 +3,7 @@ const { verifyAuth } = require('../middlewares/auth');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const { GoogleGenAI } = require('@google/genai');
-
+const OpenAI = require('openai');
 const router = express.Router();
 
 // 1. Get all conversations for a user
@@ -93,7 +93,7 @@ router.put('/conversations/:id', verifyAuth, async (req, res) => {
 // 6. Stream AI Response and save to DB
 router.post('/stream', verifyAuth, async (req, res) => {
   try {
-    const { conversationId, content } = req.body;
+    const { conversationId, content, provider = 'gemini' } = req.body;
 
     if (!content) {
       return res.status(400).json({ error: 'Message content is required' });
@@ -143,26 +143,63 @@ router.post('/stream', verifyAuth, async (req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Transfer-Encoding', 'chunked');
 
-    if (!process.env.GOOGLE_API_KEY) {
-       res.write("Error: AI API key not configured on server.");
-       return res.end();
-    }
-
-    const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
-    let fullResponse = '';
-
-    const stream = await ai.models.generateContentStream({
-      model: 'gemini-flash-latest',
-      contents: contents,
-      config: {
-        systemInstruction: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate and helpful. Clearly explain answers. Format technical answers properly. Put code inside fenced code blocks. Maintain conversation context.",
+    if (provider === 'gemini') {
+      if (!process.env.GOOGLE_API_KEY) {
+         res.write("Error: Gemini API key not configured on server.");
+         return res.end();
       }
-    });
+      const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
+      
+      const stream = await ai.models.generateContentStream({
+        model: 'gemini-flash-latest',
+        contents: contents,
+        config: {
+          systemInstruction: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate and helpful. Clearly explain answers. Format technical answers properly. Put code inside fenced code blocks. Maintain conversation context.",
+        }
+      });
+  
+      for await (const chunk of stream) {
+        if (chunk.text) {
+           res.write(chunk.text);
+           fullResponse += chunk.text;
+        }
+      }
+    } else {
+      let apiKey, baseURL, model;
+      if (provider === 'deepseek') {
+        apiKey = process.env.DEEPSEEK_API_KEY;
+        baseURL = "https://api.deepseek.com";
+        model = "deepseek-chat";
+      } else {
+        apiKey = process.env.OPENAI_API_KEY;
+        baseURL = undefined; // OpenAI default
+        model = "gpt-4o-mini";
+      }
 
-    for await (const chunk of stream) {
-      if (chunk.text) {
-         res.write(chunk.text);
-         fullResponse += chunk.text;
+      if (!apiKey) {
+        res.write(`Error: ${provider} API key not configured on server.`);
+        return res.end();
+      }
+
+      const openai = new OpenAI({ apiKey, baseURL });
+      const messages = [
+        { role: 'system', content: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate and helpful. Clearly explain answers. Format technical answers properly. Put code inside fenced code blocks. Maintain conversation context." },
+        ...history.map(msg => ({ role: msg.role === 'model' ? 'assistant' : 'user', content: msg.content })),
+        { role: 'user', content }
+      ];
+
+      const stream = await openai.chat.completions.create({
+        model,
+        messages,
+        stream: true,
+      });
+
+      for await (const chunk of stream) {
+        const text = chunk.choices[0]?.delta?.content || "";
+        if (text) {
+          res.write(text);
+          fullResponse += text;
+        }
       }
     }
     
@@ -195,7 +232,7 @@ router.post('/stream', verifyAuth, async (req, res) => {
 // 7. Fast Reply / Quick Action
 router.post('/quick-action', verifyAuth, async (req, res) => {
   try {
-    const { action, language, code, output, error, conversationId, projectId } = req.body;
+    const { action, language, code, output, error, conversationId, projectId, provider = 'gemini' } = req.body;
 
     if (!action || !language) {
       return res.status(400).json({ error: 'Action and language are required' });
@@ -204,76 +241,65 @@ router.post('/quick-action', verifyAuth, async (req, res) => {
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Transfer-Encoding', 'chunked');
 
-    if (!process.env.GOOGLE_API_KEY) {
-       res.write(JSON.stringify({ type: 'error', data: "Error: AI API key not configured on server." }) + '\n');
-       return res.end();
-    }
-
-    const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
+    const systemInstruction = "You are a strict, deterministic personal AI coding assistant embedded within an online IDE. Be accurate, concise, and helpful. When performing actions that modify code (Fix, Optimize, Refactor, Generate Tests), you MUST output the resulting code inside exactly ONE markdown code block. Do not hallucinate external context. Provide only the necessary explanation followed by the code block.";
     
-    let prompt = `You are an expert AI coding assistant. You are helping a user with their ${language} code.\n\n`;
-    prompt += `CURRENT CODE:\n\`\`\`${language}\n${code || '(empty)'}\n\`\`\`\n\n`;
-    
-    if (output) prompt += `RECENT OUTPUT:\n\`\`\`\n${output}\n\`\`\`\n\n`;
-    if (error) prompt += `ERROR:\n\`\`\`\n${error}\n\`\`\`\n\n`;
-
-    switch (action) {
-      case 'EXPLAIN_CODE':
-        prompt += "ACTION: Explain what the current code does. Describe main components, functions, and logic. Keep it concise.";
-        break;
-      case 'FIND_BUG':
-        prompt += "ACTION: Find any bugs in the code (syntax, logic, runtime risks, edge cases). Return: Bug found, Why, and Suggested fix. DO NOT output the full fixed code, just explain the bug and the suggested fix.";
-        break;
-      case 'FIX_CODE':
-        prompt += "ACTION: The code has a problem or error. Identify the problem, explain the solution, and then output the CORRECTED CODE in a single markdown code block. ONLY output the corrected code in the code block, so the user can easily apply it.";
-        break;
-      case 'OPTIMIZE':
-        prompt += "ACTION: Analyze the code for time/space complexity and inefficiencies. Output the optimized code in a markdown code block, followed by an explanation of the improvements.";
-        break;
-      case 'REFACTOR':
-        prompt += "ACTION: Refactor the code to improve naming, structure, readability, and best practices. Output the refactored code in a markdown code block, followed by an explanation.";
-        break;
-      case 'GENERATE_TESTS':
-        prompt += `ACTION: Generate appropriate tests for this ${language} code. Cover normal cases, edge cases, and invalid inputs. Output the test code in a markdown code block.`;
-        break;
-      case 'ADD_COMMENTS':
-        prompt += "ACTION: Add useful comments to the code to explain complex logic. Do not comment obvious lines. Output the fully commented code in a markdown code block.";
-        break;
-      case 'EXPLAIN_ERROR':
-        prompt += "ACTION: Explain the error provided in the context. What does it mean? Where did it occur? Why did it happen? How to fix it? Provide a corrected example.";
-        break;
-      case 'CONVERT_CODE':
-        prompt += `ACTION: Convert the provided code to ${language}. Preserve functionality, input/output, algorithm, and error handling. Output the converted code in a markdown code block.`;
-        break;
-      case 'COMPLETE_CODE':
-        prompt += "ACTION: The code might be incomplete. Complete the code. Output the fully completed code in a markdown code block. If it is already complete, just say 'No completion necessary'.";
-        break;
-      case 'DOCUMENT_CODE':
-        prompt += "ACTION: Generate comprehensive documentation for the code including description, usage, parameters, and examples. Format as Markdown.";
-        break;
-      case 'SECURITY_CHECK':
-        prompt += "ACTION: Inspect the code for common security vulnerabilities (injection, hardcoded secrets, etc). Return Severity, Problem, and Recommendation. Do not claim it is completely secure.";
-        break;
-      default:
-        prompt += `ACTION: ${action}. Respond appropriately.`;
-    }
-
-    const stream = await ai.models.generateContentStream({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-      config: {
-        systemInstruction: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate, concise, and helpful. Format technical answers properly using Markdown.",
-      }
-    });
-
     let fullResponse = '';
-    let inCodeBlock = false;
 
-    for await (const chunk of stream) {
-      if (chunk.text) {
-        // Stream chunk as analysis type (frontend will parse markdown for code blocks)
-        res.write(JSON.stringify({ type: 'chunk', data: chunk.text }) + '\n');
-        fullResponse += chunk.text;
+    if (provider === 'gemini') {
+      if (!process.env.GOOGLE_API_KEY) {
+         res.write(JSON.stringify({ type: 'error', data: "Error: Gemini API key not configured on server." }) + '\n');
+         return res.end();
+      }
+
+      const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
+      
+      const stream = await ai.models.generateContentStream({
+        model: 'gemini-flash-latest',
+        contents: prompt,
+        config: {
+          systemInstruction,
+        }
+      });
+  
+      for await (const chunk of stream) {
+        if (chunk.text) {
+          res.write(JSON.stringify({ type: 'chunk', data: chunk.text }) + '\n');
+          fullResponse += chunk.text;
+        }
+      }
+    } else {
+      let apiKey, baseURL, model;
+      if (provider === 'deepseek') {
+        apiKey = process.env.DEEPSEEK_API_KEY;
+        baseURL = "https://api.deepseek.com";
+        model = "deepseek-chat";
+      } else {
+        apiKey = process.env.OPENAI_API_KEY;
+        baseURL = undefined; // OpenAI default
+        model = "gpt-4o-mini";
+      }
+
+      if (!apiKey) {
+        res.write(JSON.stringify({ type: 'error', data: `Error: ${provider} API key not configured on server.` }) + '\n');
+        return res.end();
+      }
+
+      const openai = new OpenAI({ apiKey, baseURL });
+      const stream = await openai.chat.completions.create({
+        model,
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: prompt }
+        ],
+        stream: true,
+      });
+
+      for await (const chunk of stream) {
+        const text = chunk.choices[0]?.delta?.content || "";
+        if (text) {
+          res.write(JSON.stringify({ type: 'chunk', data: text }) + '\n');
+          fullResponse += text;
+        }
       }
     }
     

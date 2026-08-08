@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI-Powered Online IDE v3.0</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .logo { font-size: 24px; font-weight: bold; color: #58a6ff; }
+        .ai-selector { display: flex; gap: 10px; }
+        .ai-btn { 
+            padding: 8px 20px; border: 1px solid #30363d; background: transparent; 
+            color: #8b949e; border-radius: 6px; cursor: pointer; transition: all 0.3s;
+        }
+        .ai-btn.active, .ai-btn:hover { 
+            background: #238636; border-color: #238636; color: white; 
+        }
+        
+        .toolbar { 
+            display: flex; gap: 10px; flex-wrap: wrap; 
+            background: #161b22; padding: 12px; border-radius: 8px; margin-bottom: 16px;
+        }
+        .toolbar select, .toolbar button {
+            padding: 8px 16px; border-radius: 6px; border: 1px solid #30363d;
+            background: #0d1117; color: #e6edf3; cursor: pointer;
+        }
+        .toolbar button {
+            background: #238636; border-color: #238636; font-weight: 500;
+        }
+        .toolbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .toolbar button.ai-action { background: #1f6feb; border-color: #1f6feb; }
+        
+        .editor-wrapper {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 16px; 
+        }
+        .editor-box {
+            background: #161b22; border-radius: 8px; border: 1px solid #30363d;
+            overflow: hidden;
+        }
+        .editor-box .header { padding: 8px 16px; background: #0d1117; font-size: 12px; color: #8b949e; }
+        .editor-box textarea {
+            width: 100%; background: #0d1117; color: #e6edf3; border: none;
+            padding: 16px; font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 14px; line-height: 1.6; min-height: 300px; resize: vertical;
+            outline: none;
+        }
+        
+        .input-area { margin: 16px 0; }
+        .input-area input {
+            width: 100%; padding: 12px; background: #161b22;
+            border: 1px solid #30363d; border-radius: 6px; color: #e6edf3;
+        }
+        
+        .output-area {
+            background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+            padding: 16px; margin-top: 16px; min-height: 100px;
+            font-family: monospace; white-space: pre-wrap; overflow-x: auto;
+        }
+        
+        .ai-response {
+            background: #161b22; border: 1px solid #238636; border-radius: 8px;
+            padding: 16px; margin-top: 16px;
+        }
+        .ai-response h3 { color: #58a6ff; margin-bottom: 12px; }
+        .ai-response .section { margin: 12px 0; padding: 12px; background: #0d1117; border-radius: 6px; }
+        .ai-response code { 
+            display: block; background: #0d1117; padding: 12px; 
+            border-radius: 6px; overflow-x: auto; font-family: monospace;
+        }
+        
+        .status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; }
+        .status.running { background: #1f6feb; color: white; }
+        .status.success { background: #238636; color: white; }
+        .status.error { background: #da3633; color: white; }
+        
+        @media (max-width: 768px) {
+            .editor-wrapper { grid-template-columns: 1fr; }
+            .toolbar { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="app">
+        <!-- Header -->
+        <div class="header">
+            <span class="logo">⚡ AI IDE v3.0</span>
+            <div class="ai-selector">
+                <button class="ai-btn active" data-ai="gemini">🧠 Gemini</button>
+                <button class="ai-btn" data-ai="deepseek">🔍 DeepSeek</button>
+                <button class="ai-btn" data-ai="chatgpt">💬 ChatGPT</button>
+            </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="toolbar">
+            <select id="language">
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+                <option value="c">C</option>
+                <option value="rust">Rust</option>
+                <option value="go">Go</option>
+                <option value="sql">SQL</option>
+                <option value="swift">Swift</option>
+                <option value="typescript">TypeScript</option>
+            </select>
+            
+            <button onclick="executeCode('run')">▶️ Run</button>
+            <button class="ai-action" onclick="executeCode('explain')">🤖 Explain</button>
+            <button class="ai-action" onclick="generateCode()">✨ Generate</button>
+            <button class="ai-action" onclick="optimizeCode()">🚀 Optimize</button>
+            <button class="ai-action" onclick="findBugs()">🐛 Find Bugs</button>
+            <button class="ai-action" onclick="generateTests()">🧪 Tests</button>
+            <button onclick="clearAll()">🗑️ Clear All</button>
+            <span id="status" class="status" style="margin-left:auto;">Ready</span>
+        </div>
+
+        <!-- Editor -->
+        <div class="editor-wrapper">
+            <div class="editor-box">
+                <div class="header">📝 Code Editor</div>
+                <textarea id="code" placeholder="Write your code here...">// Write JavaScript code
+function greet(name) {
+    return `Hello, ${name}!`;
+}
+console.log(greet("Developer"));</textarea>
+            </div>
+            <div class="editor-box">
+                <div class="header">📤 AI Assistant Output</div>
+                <div id="aiOutput" style="padding:16px;font-family:monospace;white-space:pre-wrap;color:#8b949e;">
+                    AI suggestions will appear here...
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="input-area">
+            <input id="stdin" placeholder="📥 Standard Input (optional)" />
+        </div>
+
+        <!-- Output -->
+        <div class="output-area" id="output">
+            💡 Run your code to see output...
+        </div>
+        
+        <!-- AI Response Detail -->
+        <div id="aiDetail" class="ai-response" style="display:none;"></div>
+    </div>
+
+    <script>
+        // ===== CONFIGURATION =====
+        const API_URL = 'http://localhost:3000/api';
+        let currentAI = 'gemini';
+
+        // ===== DOM REFS =====
+        const codeEl = document.getElementById('code');
+        const stdinEl = document.getElementById('stdin');
+        const outputEl = document.getElementById('output');
+        const aiOutputEl = document.getElementById('aiOutput');
+        const aiDetailEl = document.getElementById('aiDetail');
+        const statusEl = document.getElementById('status');
+        const languageEl = document.getElementById('language');
+
+        // ===== AI SELECTOR =====
+        document.querySelectorAll('.ai-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.ai-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentAI = this.dataset.ai;
+                updateStatus('AI: ' + currentAI, 'running');
+                setTimeout(() => updateStatus('Ready', 'success'), 1000);
+            });
+        });
+
+        // ===== API CALLS =====
+        async function callAPI(endpoint, data) {
+            const response = await fetch(`${API_URL}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...data,
+                    aiProvider: currentAI,
+                    language: languageEl.value
+                })
+            });
+            return await response.json();
+        }
+
+        // ===== EXECUTE CODE =====
+        async function executeCode(action = 'run') {
+            const code = codeEl.value;
+            const input = stdinEl.value;
+
+            if (!code.trim()) {
+                outputEl.textContent = '⚠️ Please enter some code first!';
+                return;
+            }
+
+            updateStatus('⏳ Running...', 'running');
+            outputEl.textContent = '⏳ Executing...';
+            aiOutputEl.textContent = '🤖 Thinking...';
+
+            try {
+                const result = await callAPI('/execute', {
+                    code,
+                    input,
+                    aiAction: action
+                });
+
+                // Output                outputEl.textContent = result.execution.output || result.execution.error || '✅ No output';
+                if (result.execution.success === false) {
+                    outputEl.textContent = '❌ ' + outputEl.textContent;
+                }
+
+                // AI Response
+                if (result.ai) {
+                    renderAIResponse(result.ai);
+                    aiOutputEl.textContent = JSON.stringify(result.ai, null, 2);
+                }
+
+                updateStatus('✅ Done', 'success');
+            } catch (error) {
+                outputEl.textContent = '❌ Error: ' + error.message;
+                updateStatus('❌ Error', 'error');
+            }
+        }
+
+        // ===== GENERATE CODE =====
+        async function generateCode() {
+            const description = prompt('Describe what code you want to generate:');
+            if (!description) return;
+
+            updateStatus('⏳ Generating...', 'running');
+            aiOutputEl.textContent = '🤖 Generating code...';
+
+            try {
+                const result = await callAPI('/generate', { description });
+                if (result.code) {
+                    codeEl.value = result.code;
+                    outputEl.textContent = '✅ Code generated successfully!';
+                }
+                renderAIResponse(result);
+                aiOutputEl.textContent = JSON.stringify(result, null, 2);
+                updateStatus('✅ Generated', 'success');
+            } catch (error) {
+                outputEl.textContent = '❌ Generation error: ' + error.message;
+                updateStatus('❌ Error', 'error');
+            }
+        }
+
+        // ===== OPTIMIZE CODE =====
+        async function optimizeCode() {
+            const code = codeEl.value;
+            if (!code.trim()) {
+                outputEl.textContent = '⚠️ Enter code to optimize!';
+                return;
+            }
+
+            updateStatus('⏳ Optimizing...', 'running');
+
+            try {
+                const result = await callAPI('/optimize', { code });
+                if (result.optimizedCode) {
+                    const confirmReplace = confirm('Replace current code with optimized version?');
+                    if (confirmReplace) codeEl.value = result.optimizedCode;
+                }
+                renderAIResponse(result);
+                aiOutputEl.textContent = JSON.stringify(result, null, 2);
+                updateStatus('✅ Optimized', 'success');
+            } catch (error) {
+                outputEl.textContent = '❌ Optimization error: ' + error.message;
+                updateStatus('❌ Error', 'error');
+            }
+        }
+
+        // ===== FIND BUGS =====
+        async function findBugs() {
+            const code = codeEl.value;
+            if (!code.trim()) {
+                outputEl.textContent = '⚠️ Enter code to analyze!';
+                return;
+            }
+
+            updateStatus('⏳ Scanning bugs...', 'running');
+
+            try {
+                const result = await callAPI('/find-bug', { code });
+                renderAIResponse(result);
+                aiOutputEl.textContent = JSON.stringify(result, null, 2);
+                updateStatus('✅ Analysis complete', 'success');
+            } catch (error) {
+                outputEl.textContent = '❌ Bug scan error: ' + error.message;
+                updateStatus('❌ Error', 'error');
+            }
+        }
+
+        // ===== GENERATE TESTS =====
+        async function generateTests() {
+            const code = codeEl.value;
+            if (!code.trim()) {
+                outputEl.textContent = '⚠️ Enter code to test!';
+                return;
+            }
+
+            updateStatus('⏳ Generating tests...', 'running');
+
+            try {
+                const result = await callAPI('/generate-tests', { code });
+                renderAIResponse(result);
+                aiOutputEl.textContent = JSON.stringify(result, null, 2);
+                updateStatus('✅ Tests generated', 'success');
+            } catch (error) {
+                outputEl.textContent = '❌ Test generation error: ' + error.message;
+                updateStatus('❌ Error', 'error');
+            }
+        }
+
+        // ===== RENDER AI RESPONSE =====
+        function renderAIResponse(data) {
+            if (!data) return;
+            
+            let html = `<h3>🤖 ${currentAI.toUpperCase()} Assistant</h3>`;
+            
+            if (data.explanation) {
+                html += `<div class="section"><strong>📖 Explanation:</strong><br>${data.explanation}</div>`;
+            }
+            
+            if (data.suggestions) {
+                html += `<div class="section"><strong>💡 Suggestions:</strong><ul>`;
+                data.suggestions.forEach(s => html += `<li>${s}</li>`);
+                html += `</ul></div>`;
+            }
+            
+            if (data.optimizedCode) {
+                html += `<div class="section"><strong>🚀 Optimized Code:</strong><br><code>${data.optimizedCode}</code>`;
+                if (data.performanceGain) html += `<br>Performance Gain: ${data.performanceGain}`;
+                if (data.timeComplexity) html += `<br>Complexity: ${data.timeComplexity}`;
+                html += `</div>`;
+            }
+            
+            if (data.bugs) {
+                html += `<div class="section"><strong>🐛 Bugs Found:</strong><ul>`;
+                data.bugs.forEach(b => html += `<li>Line ${b.line}: ${b.description} <span style="color:#da3633">[${b.severity}]</span> → Fix: ${b.fix}</li>`);
+                html += `</ul></div>`;
+            }
+            
+            if (data.testCode) {
+                html += `<div class="section"><strong>🧪 Generated Tests:</strong><br><code>${data.testCode}</code></div>`;
+            }
+            
+            if (data.complexity) {
+                html += `<div class="section"><strong>⚡ Complexity Analysis:</strong><br>${data.complexity}</div>`;
+            }
+            
+            aiDetailEl.style.display = 'block';
+            aiDetailEl.innerHTML = html;
+        }
+
+        // ===== CLEAR ALL =====
+        function clearAll() {
+            codeEl.value = '';
+            stdinEl.value = '';
+            outputEl.textContent = '💡 Cleared. Ready for new code...';
+            aiOutputEl.textContent = 'AI suggestions will appear here...';
+            aiDetailEl.style.display = 'none';
+            updateStatus('Ready', 'success');
+        }
+
+        // ===== UPDATE STATUS =====
+        function updateStatus(text, type = 'running') {
+            statusEl.textContent = text;
+            statusEl.className = `status ${type}`;
+        }
+
+        // ===== KEYBOARD SHORTCUTS =====
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                executeCode('run');
+            }
+        });
+
+        // ===== INITIAL LOAD =====
+        updateStatus('Ready', 'success');
+        console.log('🚀 AI-Powered Online IDE v3.0 loaded');
+        console.log('📚 Supported Languages: JavaScript, Python, Java, C++, C, Rust, Go, SQL, Swift, TypeScript');
+        console.log('🤖 AI Providers: Gemini, DeepSeek, ChatGPT');
+        console.log('⌨️ Press Ctrl+Enter to run code');
+    </script>
+</body>
+</html>

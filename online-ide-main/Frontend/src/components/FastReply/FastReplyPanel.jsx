@@ -10,8 +10,13 @@ import Swal from 'sweetalert2';
 const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApplyCode }) => {
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [aiProvider, setAiProvider] = useState(localStorage.getItem('ai_provider') || 'gemini');
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem('ai_provider', aiProvider);
+  }, [aiProvider]);
 
   useEffect(() => {
     if (isOpen && action) {
@@ -61,7 +66,8 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
           language,
           code,
           output,
-          error: output && output.toLowerCase().includes('error') ? output : null
+          error: output && output.toLowerCase().includes('error') ? output : null,
+          provider: aiProvider
         }),
         signal: abortControllerRef.current.signal
       });
@@ -146,9 +152,20 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
             <p className="text-xs text-gray-500">Context: {language}</p>
           </div>
         </div>
-        <button onClick={onClose} className="p-2 text-gray-500 hover:text-gray-800 dark:hover:text-white transition rounded-full hover:bg-gray-200 dark:hover:bg-white/10">
-          <FiX className="text-lg" />
-        </button>
+        <div className="flex items-center space-x-2">
+          <select
+            value={aiProvider}
+            onChange={(e) => setAiProvider(e.target.value)}
+            className="bg-transparent text-xs text-gray-700 dark:text-gray-300 font-medium border border-gray-300 dark:border-gray-600 rounded px-1 py-1 outline-none focus:border-indigo-500"
+          >
+            <option value="gemini" className="bg-white dark:bg-gray-800">Gemini</option>
+            <option value="deepseek" className="bg-white dark:bg-gray-800">DeepSeek</option>
+            <option value="chatgpt" className="bg-white dark:bg-gray-800">ChatGPT</option>
+          </select>
+          <button onClick={onClose} className="p-2 text-gray-500 hover:text-gray-800 dark:hover:text-white transition rounded-full hover:bg-gray-200 dark:hover:bg-white/10">
+            <FiX className="text-lg" />
+          </button>
+        </div>
       </div>
 
       {/* Chat Area */}

@@ -28,11 +28,15 @@ const LANGUAGE_MAP = {
 };
 
 router.post('/', rateLimit, async (req, res) => {
-    const { language, code, stdin } = req.body;
+    const { language, sourceCode, input } = req.body;
 
-    if (!language || !code) {
-        return res.status(400).json({ error: "Language and code are required." });
+    if (!language || !sourceCode) {
+        return res.status(400).json({ error: "Language and sourceCode are required." });
     }
+
+    // Decode base64
+    const code = Buffer.from(sourceCode, 'base64').toString('utf-8');
+    const stdin = input ? Buffer.from(input, 'base64').toString('utf-8') : '';
 
     if (language === "mongodb") {
         return res.status(400).json({ 
@@ -55,12 +59,15 @@ router.post('/', rateLimit, async (req, res) => {
         const response = await axios.post(JUDGE0_API_URL, {
             language_id: langId,
             source_code: code,
-            stdin: stdin || ""
+            stdin: stdin || "",
+            cpu_time_limit: 5.0,
+            wall_time_limit: 10.0
         }, {
             headers: {
                 "Content-Type": "application/json",
                 "Accept": "application/json"
-            }
+            },
+            timeout: 12000 // 12 seconds max waiting for Judge0
         });
 
         const runResult = response.data;

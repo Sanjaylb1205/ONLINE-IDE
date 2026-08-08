@@ -251,7 +251,12 @@ const CodeEditor = ({
       });
 
       if (!response.ok) {
-        throw new Error("Failed to run code.");
+        let errMsg = "Failed to run code.";
+        try {
+          const errData = await response.json();
+          errMsg = errData.details || errData.error || errMsg;
+        } catch(e) {}
+        throw new Error(errMsg);
       }
 
       const contentType = response.headers.get("content-type");
@@ -347,7 +352,7 @@ const CodeEditor = ({
       if (error.name === "AbortError") {
          setOutput("Execution stopped.");
       } else {
-         setOutput("Failed to execute code. Please check your internet connection and try again.");
+         setOutput(`Failed to execute code. Error: ${error.message}`);
       }
     } finally {
       if (terminalRef.current) {
@@ -618,7 +623,11 @@ const CodeEditor = ({
           isPrevCode = true;
         }
 
-        const chunk = decoder.decode(value, { stream: true });
+        let chunk = decoder.decode(value, { stream: true });
+        
+        // Strip markdown backticks to prevent AI hallucinations polluting the editor
+        chunk = chunk.replace(/```([a-z0-9+#]*\n)?/gi, "").replace(/```/g, "");
+        
         generatedCode += chunk;
 
         setCode((prev) => {
@@ -749,7 +758,11 @@ const CodeEditor = ({
           isPrevCode = true;
         }
 
-        const chunk = decoder.decode(value, { stream: true });
+        let chunk = decoder.decode(value, { stream: true });
+        
+        // Strip markdown backticks to prevent AI hallucinations polluting the editor
+        chunk = chunk.replace(/```([a-z0-9+#]*\n)?/gi, "").replace(/```/g, "");
+
         refactorCode += chunk;
 
         setCode((prev) => {

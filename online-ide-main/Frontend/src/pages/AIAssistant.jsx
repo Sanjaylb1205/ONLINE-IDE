@@ -23,6 +23,12 @@ const AIAssistant = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentConvId, setCurrentConvId] = useState(null);
   
+  const [aiProvider, setAiProvider] = useState(localStorage.getItem('ai_provider') || 'gemini');
+
+  useEffect(() => {
+    localStorage.setItem('ai_provider', aiProvider);
+  }, [aiProvider]);
+
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -204,7 +210,8 @@ const AIAssistant = () => {
         },
         body: JSON.stringify({ 
            conversationId: currentConvId,
-           content: userMessage.content 
+           content: textToSend,
+           provider: aiProvider
         }),
         signal: abortControllerRef.current.signal
       });
@@ -327,7 +334,7 @@ const AIAssistant = () => {
              <div 
                key={conv._id}
                onClick={() => { setCurrentConvId(conv._id); setSidebarOpen(false); }}
-               className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition ${currentConvId === conv._id ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300'}`}
+               className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition ${currentConvId === conv._id ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:industry-gray-300'}`}
              >
                <div className="flex items-center space-x-3 overflow-hidden">
                  <FiMessageSquare className="flex-shrink-0" />
@@ -361,8 +368,19 @@ const AIAssistant = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">AI Assistant</h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Powered by Gemini Flash</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Powered by {aiProvider === 'gemini' ? 'Gemini Flash' : aiProvider === 'deepseek' ? 'DeepSeek' : 'ChatGPT'}</p>
             </div>
+          </div>
+          <div className="flex items-center space-x-3">
+            <select
+              value={aiProvider}
+              onChange={(e) => setAiProvider(e.target.value)}
+              className="bg-transparent text-sm text-gray-700 dark:text-gray-300 font-medium border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 outline-none focus:border-indigo-500"
+            >
+              <option value="gemini" className="bg-white dark:bg-gray-800">🧠 Gemini</option>
+              <option value="deepseek" className="bg-white dark:bg-gray-800">🔍 DeepSeek</option>
+              <option value="chatgpt" className="bg-white dark:bg-gray-800">💬 ChatGPT</option>
+            </select>
           </div>
         </div>
 

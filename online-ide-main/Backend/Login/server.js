@@ -84,12 +84,6 @@ const executeRoutes = require('./routes/execute');
 
 const app = express();
 
-app.use('/api/admin', adminRoutes);
-app.use('/api/projects', projectRoutes);
-app.use('/api/folders', folderRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/chat', chatRoutes);
-app.use('/api/execute', executeRoutes);
 
 const logger = pino({
 	level: process.env.LOG_LEVEL || 'info',
@@ -135,6 +129,13 @@ app.use(cors(corsOptions));
 app.use(express.json({
 	limit: '100kb'
 }));
+
+app.use('/api/admin', adminRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/folders', folderRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/execute', executeRoutes);
 
 const PORT = process.env.PORT || 5000;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
