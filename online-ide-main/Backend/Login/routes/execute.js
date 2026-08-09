@@ -25,7 +25,6 @@ const LANGUAGE_MAP = {
     "perl": 85, // Perl 5.28.1
     "scala": 112, // Scala 3.4.2
     "sql": 82, // SQLite 3.27.2
-    "julia": 78, // Julia 1.9.3
 };
 
 router.post('/', rateLimit, async (req, res) => {

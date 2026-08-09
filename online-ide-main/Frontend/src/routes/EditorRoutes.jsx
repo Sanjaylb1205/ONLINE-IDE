@@ -10,7 +10,6 @@ import {
   SiDart,
   SiPerl,
   SiScala,
-  SiJulia,
   SiHtml5,
 } from "react-icons/si";
 import { FaGolang, FaCss3Alt } from "react-icons/fa6";
@@ -189,13 +188,6 @@ const languages = [
     icon: SiScala,
     getSample: () =>
       import("../samples/scala.scala?raw").then((module) => module.default),
-  },
-  {
-    path: "/julia",
-    language: "julia",
-    icon: SiJulia,
-    getSample: () =>
-      import("../samples/julia.jl?raw").then((module) => module.default),
   },
 ];
 

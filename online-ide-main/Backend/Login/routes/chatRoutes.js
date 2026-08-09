@@ -153,7 +153,7 @@ router.post('/stream', verifyAuth, async (req, res) => {
       const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
       
       const stream = await ai.models.generateContentStream({
-        model: 'gemini-flash-latest',
+        model: 'gemini-2.0-flash',
         contents: contents,
         config: {
           systemInstruction: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate and helpful. Clearly explain answers. Format technical answers properly. Put code inside fenced code blocks. Maintain conversation context.",

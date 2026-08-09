@@ -25,6 +25,9 @@ import { getSwal } from "../utils/swal";
 import debounce from "lodash/debounce";
 import FastReplyChips from "./FastReply/FastReplyChips";
 import FastReplyPanel from "./FastReply/FastReplyPanel";
+import { Terminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import "@xterm/xterm/css/xterm.css";
 const CodeEditor = ({
   title,
   language,
@@ -81,6 +84,10 @@ const CodeEditor = ({
   const terminalRef = useRef(null);
   const editorRef = useRef(null);
   const abortControllerRef = useRef(null);
+  const xtermRef = useRef(null);
+  const xtermInstanceRef = useRef(null);
+  const wsRef = useRef(null);
+  const inputBufferRef = useRef("");
 
   const navigate = useNavigate();
 
@@ -218,6 +225,69 @@ const CodeEditor = ({
     return () => debouncedSaveToStorage.cancel();
   }, [code, output, inputCode, codeStorageKey, outputStorageKey, inputStorageKey, debouncedSaveToStorage]);
 
+  useEffect(() => {
+    if (showWebPreview) return; // Don't init xterm for HTML/CSS
+
+    const initTerminal = () => {
+        if (!xtermRef.current) {
+            // Might not be in DOM yet, retry shortly
+            setTimeout(initTerminal, 50);
+            return;
+        }
+
+        if (!xtermInstanceRef.current) {
+            const term = new Terminal({
+                cursorBlink: true,
+                theme: {
+                    background: '#262636',
+                    foreground: '#24a944',
+                },
+                fontFamily: 'monospace',
+                fontSize: 14
+            });
+            const fitAddon = new FitAddon();
+            term.loadAddon(fitAddon);
+            
+            term.onData(data => {
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                    if (data === '\r') {
+                        term.write('\r\n');
+                        wsRef.current.send(JSON.stringify({ type: 'stdin', data: inputBufferRef.current + '\n' }));
+                        inputBufferRef.current = "";
+                    } else if (data === '\u007f') { // Backspace
+                        if (inputBufferRef.current.length > 0) {
+                            inputBufferRef.current = inputBufferRef.current.slice(0, -1);
+                            term.write('\b \b');
+                        }
+                    } else {
+                        inputBufferRef.current += data;
+                        term.write(data);
+                    }
+                }
+            });
+
+            xtermInstanceRef.current = { terminal: term, fitAddon };
+        }
+        
+        // Always attempt to open on the current ref if it changed
+        const term = xtermInstanceRef.current.terminal;
+        const fitAddon = xtermInstanceRef.current.fitAddon;
+        
+        if (term.element && term.element.parentElement === xtermRef.current) {
+            // Already mounted
+        } else {
+            term.open(xtermRef.current);
+            setTimeout(() => {
+               try { fitAddon.fit(); } catch(e) {}
+            }, 100);
+        }
+    };
+
+    initTerminal();
+  }, [showWebPreview]);
+
+
+
   const runCode = async () => {
     if (code.trim().length === 0) return;
 
@@ -245,139 +315,66 @@ const CodeEditor = ({
     setLoadingActionRun("run");
     setisDownloadBtnPressed(true);
 
-    try {
-      const response = await apiFetch(apiEndpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          language: language,
-          code: code,
-          stdin: inputCode,
-        }),
-        signal: abortControllerRef.current.signal,
-      });
-
-      if (!response.ok) {
-        let errMsg = "Failed to run code.";
-        try {
-          const errData = await response.json();
-          errMsg = errData.details || errData.error || errMsg;
-        } catch(e) {}
-        throw new Error(errMsg);
-      }
-
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        // Handle new JSON response from Piston execution backend
-        const result = await response.json();
-        
-        if (result.error) {
-           setOutput(`Error: ${result.error}\n${result.details || ""}`);
-        } else {
-           let finalOut = "";
-           if (result.stdout) finalOut += result.stdout;
-           if (result.stderr) finalOut += (finalOut ? "\n" : "") + result.stderr;
-           
-           if (!finalOut) finalOut = result.output || "Execution completed with no output.";
-           
-           setOutput(finalOut);
-           
-           // Append completion message
-           const now = new Date();
-           const timeString = now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-           const dateString = now.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "2-digit" });
-           setOutput(prev => prev + `\n\n--- Completed with exit code ${result.code !== undefined ? result.code : 0} @ ${timeString} on ${dateString} ---`);
-        }
-      } else {
-        // Fallback for legacy streaming responses
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder("utf-8");
-
-        let isFirstChunk = true;
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-
-          if (isFirstChunk) {
-            setOutput("");
-
-            if (terminalRef.current) {
-              terminalRef.current.scrollIntoView({
-                behavior: "smooth",
-                block: "start",
-              });
-            }
-
-            isFirstChunk = false;
-          }
-
-          setOutput((prev) => {
-            const updatedOutput = (prev + chunk)
-              .replace(/^```[a-z]*[\r\n]*/im, "")
-              .replace(/[\r\n]*```$/m, "");
-
-            setTimeout(() => {
-              requestAnimationFrame(() => {
-                if (terminalRef.current) {
-                  terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
-                }
-              });
-            }, 0);
-
-            return updatedOutput;
-          });
-        }
-
-        if (output.length !== 0) {
-          const now = new Date();
-          const timeString = now.toLocaleTimeString(undefined, {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: false,
-          });
-
-          const dateString = now.toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "long",
-            day: "2-digit",
-          });
-
-          const completedMsg = `\n\n--- Completed @ ${timeString} on ${dateString} ---`;
-
-          setOutput((prev) => prev + completedMsg);
-        }
-      }
-
-      if (isLoggedIn) {
-        await getRunCodeCount(language);
-      }
-    } catch (error) {
-      if (error.name === "AbortError") {
-         setOutput("Execution stopped.");
-      } else {
-         setOutput(`Failed to execute code. Error: ${error.message}`);
-      }
-    } finally {
-      if (terminalRef.current) {
-        setTimeout(() => {
-          requestAnimationFrame(() => {
-            if (terminalRef.current) {
-              terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
-            }
-          });
-        }, 0);
-      }
-
-      setIsEditorReadOnly(false);
-      setLoadingActionRun(null);
-      setisDownloadBtnPressed(false);
+    if (xtermInstanceRef.current) {
+        xtermInstanceRef.current.terminal.clear();
+        xtermInstanceRef.current.terminal.write(`\x1b[32m$ Running ${language} code...\x1b[0m\r\n`);
     }
+
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsHost = BACKEND_API_URL.replace(/^http(s)?:\/\//, '');
+    const baseWsUrl = BACKEND_API_URL.replace('http://', 'ws://').replace('https://', 'wss://');
+    const finalWsUrl = `${baseWsUrl}/execute`;
+    
+    const ws = new WebSocket(finalWsUrl);
+    wsRef.current = ws;
+    inputBufferRef.current = "";
+    setOutput(""); 
+
+    ws.onopen = () => {
+        ws.send(JSON.stringify({
+            type: 'start',
+            language: language,
+            code: code
+        }));
+    };
+
+    ws.onmessage = async (event) => {
+        const msg = JSON.parse(event.data);
+        if (!xtermInstanceRef.current) return;
+        const term = xtermInstanceRef.current.terminal;
+
+        if (msg.type === 'stdout' || msg.type === 'stderr') {
+            const lines = msg.data.split('\n');
+            const dataToFormat = lines.join('\r\n').replace(/\r\r\n/g, '\r\n');
+            term.write(dataToFormat);
+            
+            setOutput(prev => prev + msg.data);
+        } else if (msg.type === 'exit') {
+            term.write(`\r\n\x1b[33m[Process exited with code ${msg.code}]\x1b[0m\r\n`);
+            setIsEditorReadOnly(false);
+            setLoadingActionRun(null);
+            setisDownloadBtnPressed(false);
+            
+             if (isLoggedIn) {
+               await getRunCodeCount(language);
+             }
+        }
+    };
+
+    ws.onerror = (error) => {
+        if (xtermInstanceRef.current) {
+            xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[WebSocket connection failed. Ensure backend is running and WS is configured correctly.]\x1b[0m\r\n`);
+        }
+        setIsEditorReadOnly(false);
+        setLoadingActionRun(null);
+        setisDownloadBtnPressed(false);
+    };
+
+    ws.onclose = () => {
+        setIsEditorReadOnly(false);
+        setLoadingActionRun(null);
+        setisDownloadBtnPressed(false);
+    };
   };
 
   const clearAll = async () => {
@@ -1422,59 +1419,38 @@ const CodeEditor = ({
   ];
 
   const RenderIO = () => (
-    <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-      {/* Input Section */}
-      <div className="flex flex-col h-full">
-        <div className="dark:bg-gray-800 dark:border-gray-700 bg-gray-300 rounded-t-lg p-2">
-          <div className="flex items-center space-x-2">
-            <BiTerminal className="ml-2 text-2xl" />
-            <h2 className="text-xl">Input (stdin)</h2>
-          </div>
+    <div className="mt-4 flex flex-col h-full min-h-[300px]">
+      <div className="dark:bg-gray-800 dark:border-gray-700 bg-gray-300 rounded-t-lg p-2 flex justify-between items-center">
+        <div className="flex items-center space-x-2">
+          <BiTerminal className="ml-2 text-2xl" />
+          <h2 className="text-xl">Terminal</h2>
         </div>
-        <textarea
-          value={inputCode}
-          onChange={(e) => setInputCode(e.target.value)}
-          placeholder="Enter standard input here..."
-          className="w-full flex-grow font-mono text-sm p-3 focus:outline-none border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg resize-none min-h-[150px] bg-[#eaeaea] text-[#292929] dark:bg-[#262636] dark:text-[#24a944]"
-        />
-      </div>
-
-      {/* Output Section */}
-      <div className="flex flex-col h-full">
-        <div className="dark:bg-gray-800 dark:border-gray-700 bg-gray-300 rounded-t-lg p-2">
-          <div className="flex items-center space-x-2">
-            <BiTerminal className="ml-2 text-2xl" />
-            <h2 className="text-xl">Output</h2>
-          </div>
-        </div>
-        
-        <div className="bg-white dark:bg-[#1a1f33] border-x border-gray-300 dark:border-gray-700">
+        <div className="flex space-x-2 mr-2">
           <FastReplyChips 
             onActionClick={handleFastActionClick}
             hasError={output && (output.toLowerCase().includes('error') || output.toLowerCase().includes('exception') || output.toLowerCase().includes('traceback'))}
             isCodeEmpty={code.trim().length === 0}
           />
         </div>
-
-        {showWebPreview ? (
-          <iframe
-            srcDoc={language === "html" ? code : `<style>${code}</style><div style="padding: 10px; font-family: sans-serif;"><h2>CSS Preview</h2><p>Your styles are applied to this document.</p><button style="padding: 5px 10px; cursor: pointer;">A button to style</button></div>`}
-            className="flex-grow w-full bg-white min-h-[150px] border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg"
-            title="Web Preview"
-            sandbox="allow-scripts"
-          />
-        ) : (
-          <pre
-            ref={terminalRef}
-            className="flex-grow select-text font-mono text-xs font-semibold lg:text-sm focus:outline-none min-h-[150px] overflow-auto p-3 border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg [scrollbar-width:thin] bg-[#eaeaea] text-[#292929] dark:bg-[#262636] dark:text-[#24a944]"
-          >
-            {output}
-          </pre>
-        )}
-        <p className="mt-1 ml-1 text-xs text-gray-500 italic">
-          Output may not be accurate.
-        </p>
       </div>
+      
+      {showWebPreview ? (
+        <iframe
+          srcDoc={language === "html" ? code : `<style>${code}</style><div style="padding: 10px; font-family: sans-serif;"><h2>CSS Preview</h2><p>Your styles are applied to this document.</p><button style="padding: 5px 10px; cursor: pointer;">A button to style</button></div>`}
+          className="flex-grow w-full bg-white min-h-[300px] border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg"
+          title="Web Preview"
+          sandbox="allow-scripts"
+        />
+      ) : (
+        <div 
+          ref={xtermRef} 
+          className="flex-grow w-full border-x border-b border-gray-300 dark:border-gray-700 rounded-b-lg overflow-hidden p-2 bg-[#262636]"
+          style={{ minHeight: '300px' }}
+        />
+      )}
+      <p className="mt-1 ml-1 text-xs text-gray-500 italic">
+        Output may not be accurate.
+      </p>
     </div>
   );
 
@@ -1562,7 +1538,7 @@ const CodeEditor = ({
           )
         )}
       </div>
-      <RenderIO />
+      {RenderIO()}
     </div>
   );
 };

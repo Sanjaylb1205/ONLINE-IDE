@@ -1,3 +1,4 @@
+const http = require('http');
 const express = require('express');
 const path = require('node:path');
 const bcrypt = require('bcryptjs');
@@ -1709,4 +1710,9 @@ app.delete('/api/user/sharedLink/:shareId', rateLimit, verifyRecaptcha, async (r
 	}
 });
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const server = http.createServer(app);
+
+const setupWebSocketServer = require('./websocket');
+setupWebSocketServer(server);
+
+server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
