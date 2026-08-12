@@ -1,0 +1,1 @@
+object QueueProgram extends App { println("Hello from Scala!") }
