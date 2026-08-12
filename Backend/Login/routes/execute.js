@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-router.use(express.json());
+router.use(express.json({ limit: '5mb' }));
 const axios = require('axios');
 const { rateLimit } = require('../middlewares/rateLimit');
 

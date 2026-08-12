@@ -52,13 +52,19 @@ const LANGUAGES = {
         run: [`./main${exeExt}`, []]
     },
     'csharp': {
-        filename: 'main.cs',
-        compile: ['csc', ['main.cs']],
-        run: [`./main${exeExt}`, []]
+        filename: 'Program.cs',
+        compile: ['dotnet', ['build', '-c', 'Release', '-nologo']],
+        run: ['dotnet', [isWin ? 'bin\\Release\\net8.0\\main.dll' : 'bin/Release/net8.0/main.dll']]
     },
     'ruby': {
         filename: 'main.rb',
+        compile: null,
         run: ['ruby', ['main.rb']]
+    },
+    'elixir': {
+        filename: 'main.exs',
+        compile: null,
+        run: [isWin ? 'cmd.exe' : 'elixir', isWin ? ['/c', 'elixir main.exs'] : ['main.exs']]
     },
     'typescript': {
         filename: 'main.ts',
@@ -97,8 +103,8 @@ const LANGUAGES = {
     },
     'assembly': {
         filename: 'main.asm',
-        compile: ['nasm', ['-f', isWin ? 'win64' : 'elf64', 'main.asm', '-o', 'main.o']],
-        run: ['ld', ['main.o', '-o', `main${exeExt}`]] // very simplified
+        compile: isWin ? ['cmd.exe', ['/c', 'nasm -f win64 main.asm -o main.o && gcc main.o -o main.exe']] : ['sh', ['-c', 'nasm -f elf64 main.asm -o main.o && gcc main.o -no-pie -o main']],
+        run: [`./main${exeExt}`, []]
     },
     'bash': {
         filename: 'main.sh',
@@ -109,10 +115,7 @@ const LANGUAGES = {
         compile: ['cobc', ['-x', '-o', `main${exeExt}`, 'main.cbl']],
         run: [`./main${exeExt}`, []]
     },
-    'elixir': {
-        filename: 'main.exs',
-        run: ['elixir', ['main.exs']]
-    },
+
     'erlang': {
         filename: 'main.erl',
         compile: ['erlc', ['main.erl']],
@@ -120,8 +123,8 @@ const LANGUAGES = {
     },
     'fsharp': {
         filename: 'main.fs',
-        compile: ['fsharpc', ['main.fs']],
-        run: ['mono', ['main.exe']]
+        compile: ['dotnet', ['build', '-c', 'Release', '-nologo']],
+        run: ['dotnet', [isWin ? 'bin\\Release\\net8.0\\main.dll' : 'bin/Release/net8.0/main.dll']]
     },
     'fortran': {
         filename: 'main.f90',
@@ -130,7 +133,7 @@ const LANGUAGES = {
     },
     'groovy': {
         filename: 'main.groovy',
-        run: ['groovy', ['main.groovy']]
+        run: [isWin ? 'groovy.bat' : 'groovy', ['main.groovy']]
     },
     'haskell': {
         filename: 'main.hs',
@@ -225,6 +228,12 @@ class ExecutionManager {
             }
 
             let finalCode = code;
+            
+            // Fix Erlang module name mismatch
+            if (language === 'erlang') {
+                finalCode = finalCode.replace(/^\s*-module\s*\([\s\S]*?\)\s*\./m, '-module(main).');
+            }
+
             // Force stdout to be unbuffered so prompts appear immediately over pipes
             if (language === 'c' || language === 'cpp') {
                 finalCode = `#include <stdio.h>\nvoid _force_unbuffered_stdout() __attribute__((constructor));\nvoid _force_unbuffered_stdout() { setvbuf(stdout, NULL, _IONBF, 0); }\n` + finalCode;
@@ -236,6 +245,16 @@ class ExecutionManager {
             // Dummy SQL DB if SQL
             if (language === 'sql') {
                 fs.writeFileSync(path.join(workDir, 'db.sqlite3'), '');
+            }
+
+            // C# Project file
+            if (language === 'csharp') {
+                fs.writeFileSync(path.join(workDir, 'main.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>main</AssemblyName></PropertyGroup></Project>');
+            }
+
+            // F# Project file
+            if (language === 'fsharp') {
+                fs.writeFileSync(path.join(workDir, 'main.fsproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><AssemblyName>main</AssemblyName></PropertyGroup><ItemGroup><Compile Include="main.fs" /></ItemGroup></Project>');
             }
 
             // 3. Compile if necessary
@@ -285,6 +304,12 @@ class ExecutionManager {
                 const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319';
                 if (!customPath.includes(cscPath)) {
                     customPath = `${cscPath};${customPath}`;
+                }
+
+                // Hard-inject Modern .NET path
+                const dotnetPath = path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'dotnet');
+                if (fs.existsSync(dotnetPath) && !customPath.includes(dotnetPath)) {
+                    customPath = `${dotnetPath};${customPath}`;
                 }
 
                 // Hard-inject SQLite path
@@ -348,12 +373,84 @@ class ExecutionManager {
                     if (fs.existsSync(juliaPath) && !customPath.includes(juliaPath)) {
                         customPath = `${juliaPath};${customPath}`;
                     }
+
+                    // Hard-inject GnuCOBOL
+                    const cobolPath = path.join(os.homedir(), 'AppData', 'Local', 'GnuCOBOL');
+                    if (fs.existsSync(cobolPath)) {
+                        const cobolBin = path.join(cobolPath, 'bin');
+                        if (!customPath.includes(cobolBin)) {
+                            customPath = `${cobolBin};${customPath}`;
+                        }
+                    }
+
+                    // Hard-inject Dart SDK
+                    const dartPath = path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'dart-sdk', 'bin');
+                    if (fs.existsSync(dartPath) && !customPath.includes(dartPath)) {
+                        customPath = `${dartPath};${customPath}`;
+                    }
+
+                    // Hard-inject Erlang (via Scoop)
+                    const erlangPath = path.join(os.homedir(), 'scoop', 'apps', 'erlang', 'current', 'bin');
+                    if (fs.existsSync(erlangPath) && !customPath.includes(erlangPath)) {
+                        customPath = `${erlangPath};${customPath}`;
+                    }
+
+                    // Hard-inject Elixir (via Scoop)
+                    const elixirPath = path.join(os.homedir(), 'scoop', 'apps', 'elixir', 'current', 'bin');
+                    if (fs.existsSync(elixirPath) && !customPath.includes(elixirPath)) {
+                        customPath = `${elixirPath};${customPath}`;
+                    }
+
+                    // Hard-inject local Go
+                    const goPath = path.join(__dirname, 'go', 'bin');
+                    if (fs.existsSync(goPath) && !customPath.includes(goPath)) {
+                        customPath = `${goPath};${customPath}`;
+                    }
+
+                    // Hard-inject Java (via Scoop)
+                    const javaPath = path.join(os.homedir(), 'scoop', 'apps', 'openjdk', 'current', 'bin');
+                    if (fs.existsSync(javaPath) && !customPath.includes(javaPath)) {
+                        customPath = `${javaPath};${customPath}`;
+                    }
+
+                    // Hard-inject Groovy (via Scoop)
+                    const groovyPath = path.join(os.homedir(), 'scoop', 'apps', 'groovy', 'current', 'bin');
+                    if (fs.existsSync(groovyPath) && !customPath.includes(groovyPath)) {
+                        customPath = `${groovyPath};${customPath}`;
+                    }
+
+                    // Hard-inject Haskell (via Scoop)
+                    const haskellPath = path.join(os.homedir(), 'scoop', 'apps', 'haskell', 'current', 'bin');
+                    if (fs.existsSync(haskellPath) && !customPath.includes(haskellPath)) {
+                        customPath = `${haskellPath};${customPath}`;
+                    }
                 } catch (e) {
                     // Ignore path errors
                 }
             }
 
             const env = { ...process.env, PYTHONIOENCODING: 'utf8', LANG: 'en_US.UTF-8', PATH: customPath };
+
+            if (isWin) {
+                const javaHome = path.join(os.homedir(), 'scoop', 'apps', 'openjdk', 'current');
+                if (fs.existsSync(javaHome)) {
+                    env.JAVA_HOME = javaHome;
+                }
+            }
+            
+            // Inject GnuCOBOL env vars
+            if (isWin) {
+                const cobolPath = path.join(os.homedir(), 'AppData', 'Local', 'GnuCOBOL');
+                if (fs.existsSync(cobolPath)) {
+                    env.COB_MAIN_DIR = cobolPath + path.sep;
+                    env.COB_CONFIG_DIR = path.join(cobolPath, 'config');
+                    env.COB_COPY_DIR = path.join(cobolPath, 'copy');
+                    env.COB_CFLAGS = `-I"${path.join(cobolPath, 'include')}"`;
+                    env.COB_LDFLAGS = `-L"${path.join(cobolPath, 'lib')}"`;
+                    env.COB_LIBRARY_PATH = path.join(cobolPath, 'extras');
+                }
+            }
+
             const spawnOpts = { cwd: cwd, env: env };
             if (isWin && (cmd.endsWith('.cmd') || cmd.endsWith('.bat'))) {
                 spawnOpts.shell = true;
@@ -363,6 +460,7 @@ class ExecutionManager {
 
             let outputSize = 0;
             let outputLimitReached = false;
+            let compileOutput = '';
 
             let timeoutId = setTimeout(() => {
                 ws.send(JSON.stringify({ type: 'stderr', data: `\n[Execution timed out after ${TIMEOUT_MS / 1000} seconds]\n` }));
@@ -379,7 +477,11 @@ class ExecutionManager {
                     this.killProcess(id);
                     return;
                 }
-                ws.send(JSON.stringify({ type: 'stdout', data: data.toString() }));
+                if (isCompile) {
+                    compileOutput += data.toString();
+                } else {
+                    ws.send(JSON.stringify({ type: 'stdout', data: data.toString() }));
+                }
             });
 
             child.stderr.on('data', (data) => {
@@ -391,7 +493,11 @@ class ExecutionManager {
                     this.killProcess(id);
                     return;
                 }
-                ws.send(JSON.stringify({ type: 'stderr', data: data.toString() }));
+                if (isCompile) {
+                    compileOutput += data.toString();
+                } else {
+                    ws.send(JSON.stringify({ type: 'stderr', data: data.toString() }));
+                }
             });
 
             // Handle initial stdin
@@ -408,7 +514,18 @@ class ExecutionManager {
                 clearTimeout(timeoutId);
                 let msg = err.message;
                 if (err.code === 'ENOENT') {
-                    msg = `Compiler or runtime '${cmd}' not found on server.`;
+                    const pkgName = cmd.replace('.exe', '').replace('.bat', '').replace('.cmd', '');
+                    msg = `The required compiler or runtime ('${cmd}') is missing on the server.\n\n` +
+                          `How to fix this:\n` +
+                          `1. Open a terminal on your Windows server.\n` +
+                          `2. If this is a standard language, install it via scoop:\n` +
+                          `   scoop install ${pkgName}\n\n` +
+                          `3. If scoop cannot find it, add the extras bucket first:\n` +
+                          `   scoop bucket add extras\n` +
+                          `   scoop install ${pkgName}\n\n` +
+                          `4. For NodeJS tools (like ts-node), run:\n` +
+                          `   npm install -g ${pkgName}\n\n` +
+                          `Note: After installing, you must restart the backend server so it can detect the new PATH.`;
                 }
                 ws.send(JSON.stringify({ type: 'stderr', data: (isCompile ? 'Compilation Error:\n' : 'Runtime Error:\n') + msg + '\n' }));
                 reject({ code: 1, message: msg });
@@ -418,6 +535,9 @@ class ExecutionManager {
                 clearTimeout(timeoutId);
                 this.runningProcesses.delete(id);
                 if (code !== 0 && isCompile) {
+                    if (compileOutput.length > 0) {
+                        ws.send(JSON.stringify({ type: 'stderr', data: compileOutput }));
+                    }
                     reject({ code: code, message: 'Compilation failed' });
                 } else {
                     resolve(code);

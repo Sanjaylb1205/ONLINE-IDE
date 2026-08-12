@@ -346,7 +346,12 @@ const CodeEditor = ({
 
         if (msg.type === 'stdout' || msg.type === 'stderr') {
             const lines = msg.data.split('\n');
-            const dataToFormat = lines.join('\r\n').replace(/\r\r\n/g, '\r\n');
+            let dataToFormat = lines.join('\r\n').replace(/\r\r\n/g, '\r\n');
+            
+            if (msg.type === 'stderr') {
+                dataToFormat = `\x1b[31m${dataToFormat}\x1b[0m`; // Red for stderr
+            }
+            
             term.write(dataToFormat);
             
             setOutput(prev => prev + msg.data);

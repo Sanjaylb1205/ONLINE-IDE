@@ -141,6 +141,13 @@ const languages = [
       import("../samples/rust.rs?raw").then((module) => module.default),
   },
   {
+    path: "/elixir",
+    language: "elixir",
+    icon: SiElixir,
+    getSample: () =>
+      import("../samples/elixir.exs?raw").then((module) => module.default),
+  },
+  {
     path: "/go",
     language: "go",
     icon: FaGolang,
