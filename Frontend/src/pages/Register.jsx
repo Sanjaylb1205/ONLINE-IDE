@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { AiOutlineExclamationCircle } from "react-icons/ai";
 import { TbLoader } from "react-icons/tb";
+import { HiOutlineMail, HiOutlineLockClosed, HiOutlineEye, HiOutlineEyeOff, HiOutlineUser } from "react-icons/hi";
+import { AiOutlineExclamationCircle } from "react-icons/ai";
 import { GoogleLogin } from "@react-oauth/google";
-import InputField from "../utils/InputField";
 import OtpInputForm from "../utils/OtpInputForm";
 import TurnstileCaptcha from "../utils/TurnstileCaptcha";
 import { apiFetch } from "../utils/apifetch";
+import AuthLayout from "../components/AuthLayout";
 import {
   SESSION_STORAGE_SHARELINKS_KEY,
   LOCAL_STORAGE_TOKEN_KEY,
@@ -20,11 +21,7 @@ import {
 } from "../utils/constants";
 
 const Register = () => {
-  const [formData, setFormData] = useState({
-    username: "",
-    email: "",
-    newPassword: "",
-  });
+  const [formData, setFormData] = useState({ username: "", email: "", newPassword: "" });
   const [error, setError] = useState("");
   const [googleLoginError, setGoogleLoginError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -43,11 +40,10 @@ const Register = () => {
   const [wrongEmailLoading, setWrongEmailLoading] = useState(false);
 
   const captchaRef = useRef(null);
-
   const navigate = useNavigate();
 
   useEffect(() => {
-    document.title = "Register";
+    document.title = "Register – Online IDE";
   }, []);
 
   const handleAuthSuccess = (data) => {
@@ -62,23 +58,18 @@ const Register = () => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prevData) => ({
-      ...prevData,
-      [name]: value,
-    }));
-
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (error || googleLoginError) {
       setError("");
       setGoogleLoginError("");
     }
   };
 
-  const handleClearOTPEror = () => {
+  const handleClearOTPError = () => {
     if (otpError) {
       setGoogleLoginError("");
       setOtpError("");
     }
-
     if (otpResendError) {
       setOtpResent(false);
       setGoogleLoginError("");
@@ -90,40 +81,31 @@ const Register = () => {
     const email = formData.email.trim();
     const username = formData.username.trim();
     const newPassword = formData.newPassword.trim();
-
     if (!EMAIL_REGEX.test(email)) {
       setError("Invalid email format");
       return false;
     }
-
     if (!USERNAME_REGEX.test(username)) {
-      setError(
-        "Username can only contain letters, numbers, underscores, hyphens, and periods (5-30 characters)."
-      );
+      setError("Username: letters, numbers, _-. (5-30 chars)");
       return false;
     }
-
     if (username.length < 5 || username.length > 30) {
-      setError("Username should be between 5 and 30 characters");
+      setError("Username should be 5–30 characters");
       return false;
     }
-
     if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters long");
+      setError("Password must be at least 8 characters");
       return false;
     }
-
     if (!PASSWORD_REGEX.test(newPassword)) {
       setError("Invalid password format");
       return false;
     }
-
     return true;
   };
 
   const handleOtpChange = (newOtp) => {
     setOtp(newOtp);
-
     if (error || googleLoginError) {
       setError("");
       setGoogleLoginError("");
@@ -132,38 +114,26 @@ const Register = () => {
 
   const maskEmail = (email) => {
     const [username, domain] = email.trim().split("@");
-    const visiblePart =
-      username.length <= 5 ? username[0] : username.slice(0, 5);
+    const visiblePart = username.length <= 5 ? username[0] : username.slice(0, 5);
     return `${visiblePart}..@${domain}`;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (loading) return;
-
     if (!validateForm()) return;
-
     if (!captchaToken) {
       setError("Please complete CAPTCHA");
       return;
     }
-
     setLoading(true);
-
-    if (error || googleLoginError) {
-      setError("");
-      setGoogleLoginError("");
-    }
-
+    setError("");
+    setGoogleLoginError("");
     const { username, email, newPassword } = formData;
-
     try {
       const response = await apiFetch(`${BACKEND_API_URL}/api/register`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: username.trim(),
           email: email.trim(),
@@ -171,23 +141,19 @@ const Register = () => {
           turnstileToken: captchaToken,
         }),
       });
-
       if (!response.ok) {
         const errorData = await response.json();
-
         if (errorData.msg === "Email not verified.") {
           setOtpSent(true);
           setIsRegistered(true);
           setOtpResent(true);
           setLoading(false);
           return;
-        } else {
-          setError(errorData.msg || "Server error, please try again.");
-          setLoading(false);
-          return;
         }
+        setError(errorData.msg || "Server error, please try again.");
+        setLoading(false);
+        return;
       }
-
       setOtpSent(true);
       setIsRegistered(true);
       setOtpResent(true);
@@ -206,32 +172,22 @@ const Register = () => {
       setGoogleLoginError("Please complete CAPTCHA first");
       return;
     }
-
     setLoading(true);
-
-    if (error || googleLoginError) {
-      setError("");
-      setGoogleLoginError("");
-    }
-
+    setError("");
+    setGoogleLoginError("");
     try {
-      const idToken = credentialResponse.credential;
       const response = await apiFetch(`${BACKEND_API_URL}/api/auth/google`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          token: idToken,
+          token: credentialResponse.credential,
           turnstileToken: captchaToken,
         }),
       });
-
       const data = await response.json();
-      if (!response.ok) {
-        throw new Error("Google authentication failed.");
-      }
-
+      if (!response.ok) throw new Error("Google authentication failed.");
       handleAuthSuccess(data);
-    } catch (err) {
+    } catch {
       setGoogleLoginError("Google login failed. Please try again.");
     } finally {
       setLoading(false);
@@ -240,39 +196,28 @@ const Register = () => {
     }
   };
 
-  const handleGoogleLoginError = () => {
-    setGoogleLoginError("Google login failed. Please try again.");
-  };
-
   const handleOtpSubmit = async (e) => {
     e.preventDefault();
     setOtpLoading(true);
-
     try {
       const response = await apiFetch(`${BACKEND_API_URL}/api/verify-otp`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: formData.email.trim(),
           otp: otp.trim?.() ?? otp,
           password: formData.newPassword.trim(),
         }),
       });
-
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.msg || "OTP verification failed.");
       }
-
       const data = await response.json();
-
       localStorage.setItem(LOCAL_STORAGE_TOKEN_KEY, data.token);
       localStorage.setItem(LOCAL_STORAGE_USERNAME_KEY, data.username);
       localStorage.setItem(LOCAL_STORAGE_LOGIN_KEY, "true");
       sessionStorage.removeItem(SESSION_STORAGE_SHARELINKS_KEY);
-
       navigate(window.history.length > 2 ? -1 : "/");
       location.reload();
     } catch (err) {
@@ -284,23 +229,16 @@ const Register = () => {
 
   const handleResendOtp = async () => {
     setResendOtpLoading(true);
-
     try {
       const response = await apiFetch(`${BACKEND_API_URL}/api/resend-otp`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: formData.email.trim(),
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim() }),
       });
-
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.msg || "Error resending OTP.");
+        const d = await response.json();
+        throw new Error(d.msg || "Error resending OTP.");
       }
-
       setOtpResent(false);
       setOtpResendError("");
       setOtpResent(true);
@@ -310,28 +248,21 @@ const Register = () => {
       setOtpResent(false);
       setOtpResendError(err.message || "Server error while resending OTP.");
     } finally {
-      handleClearOTPEror();
+      handleClearOTPError();
       setResendOtpLoading(false);
     }
   };
 
   const handleWrongEmail = async () => {
+    setWrongEmailLoading(true);
     try {
-      setWrongEmailLoading(true);
-
       const response = await apiFetch(`${BACKEND_API_URL}/api/wrong-email`, {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: formData.email.trim(),
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim() }),
       });
-
       const data = await response.json();
-
-      if (response.ok || data.msg == "User not found") {
+      if (response.ok || data.msg === "User not found") {
         setTimeout(() => {
           navigate("/register");
           location.reload();
@@ -339,7 +270,7 @@ const Register = () => {
       } else {
         setError(data.msg);
       }
-    } catch (err) {
+    } catch {
       setError("Error deleting the account, please try again.");
     } finally {
       setWrongEmailLoading(false);
@@ -363,198 +294,179 @@ const Register = () => {
   }, [canResendOtp]);
 
   return (
-    <div className="flex justify-center items-center min-h-[80dvh] bg-gray-100 dark:bg-gray-900 md:min-h-[90dvh]">
-      <div className="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
-        <h2 className="text-3xl font-semibold text-center text-gray-700 dark:text-gray-200 mb-6">
-          {isRegistered ? "Email Verification" : "Register"}
-        </h2>
+    <AuthLayout>
+      <div className="w-full max-w-md mx-auto">
+        {/* Title Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-[28px] font-bold text-slate-900 tracking-tight flex items-center justify-center gap-2">
+            {isRegistered ? "Verify Your Email 📧" : "Create Account 🚀"}
+          </h1>
+          <p className="text-[15px] text-slate-500 mt-2 font-medium">
+            {isRegistered ? "Enter the OTP sent to your email" : "Join thousands of developers today"}
+          </p>
+        </div>
 
-        {isRegistered && (
-          <div className="mt-4 p-4 mb-6 bg-blue-100 dark:bg-blue-900 border border-blue-200 dark:border-blue-600 rounded-md shadow-lg max-w-full sm:max-w-md mx-auto">
-            <div className="flex items-center">
-              <AiOutlineExclamationCircle className="mr-2 text-xl" />
-              <p className="text-sm text-justify flex-1">
-                Please check your email{" "}
-                <span
-                  title={formData.email}
-                  className="font-medium underline underline-offset-2"
-                >
-                  {maskEmail(formData.email)}
-                </span>{" "}
-                for the OTP. If you don't see it, be sure to check your{" "}
-                <span className="font-bold">spam folder</span>.{" "}
-                <span className="italic">
-                  If the OTP doesn't appear in your inbox, try using a different
-                  email address.
-                </span>
-              </p>
-            </div>
+        {isRegistered && !otpSent && (
+          <div className="bg-purple-50 border border-purple-200/80 rounded-2xl p-4 flex gap-3 items-start mb-6">
+            <AiOutlineExclamationCircle className="text-purple-600 text-xl flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-slate-700 leading-relaxed">
+              We've sent a verification code to{" "}
+              <span
+                title={formData.email}
+                className="font-bold text-purple-600"
+              >
+                {maskEmail(formData.email)}
+              </span>{" "}
+              for the OTP. If you don't see it, be sure to check your{" "}
+              <span className="font-bold">spam folder</span>.
+            </p>
           </div>
         )}
 
         {!otpSent ? (
-          <>
-            <form onSubmit={handleSubmit}>
-              <InputField
-                label="Username"
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Username Field */}
+            <div className="relative flex items-center">
+              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+                <HiOutlineUser />
+              </div>
+              <input
                 type="text"
                 name="username"
+                placeholder="Username"
                 value={formData.username}
                 onChange={handleInputChange}
                 required
                 disabled={loading}
+                className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
+            </div>
 
-              <div className="relative mb-4">
-                <InputField
-                  label="Email"
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  required
-                  disabled={loading}
-                />
+            {/* Email Field */}
+            <div className="relative flex items-center">
+              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+                <HiOutlineMail />
               </div>
+              <input
+                type="email"
+                name="email"
+                placeholder="Email address"
+                value={formData.email}
+                onChange={handleInputChange}
+                required
+                disabled={loading}
+                className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+              />
+            </div>
 
-              <InputField
-                label="Password"
+            {/* Password Field */}
+            <div className="relative flex items-center">
+              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+                <HiOutlineLockClosed />
+              </div>
+              <input
                 type={showPassword ? "text" : "password"}
                 name="newPassword"
+                placeholder="Password"
                 value={formData.newPassword}
                 onChange={handleInputChange}
                 required
-                showPassword={showPassword}
-                onTogglePassword={() => setShowPassword((prev) => !prev)}
                 disabled={loading}
+                className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
-
-              {error && (
-                <p className="text-red-600 dark:text-red-400 text-center my-4">
-                  {error}
-                </p>
-              )}
-
-              <div className="flex justify-center my-2">
-                <TurnstileCaptcha
-                  ref={captchaRef}
-                  onVerify={(token) => {
-                    setCaptchaToken(token);
-                  }}
-                />
-              </div>
-
               <button
-                type="submit"
-                className="w-full py-3 cursor-pointer text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none transition duration-300 dark:bg-blue-500 dark:hover:bg-blue-400 ease-in-out transform hover:scale-x-95 hover:shadow-lg"
-                disabled={loading || !captchaToken}
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-4 text-slate-600 hover:text-slate-800 cursor-pointer text-xl p-1 transition-colors"
               >
-                {loading ? (
-                  <>
-                    <TbLoader className="animate-spin text-xl inline-block mr-1" />{" "}
-                    Registering...
-                  </>
-                ) : (
-                  "Register"
-                )}
+                {showPassword ? <HiOutlineEyeOff /> : <HiOutlineEye />}
               </button>
-            </form>
-
-            {/* <div className="my-6 flex items-center">
-              <div className="flex-grow border-t border-gray-300 dark:border-gray-600"></div>
-              <span className="flex-shrink mx-4 text-gray-500 dark:text-gray-400">
-                OR
-              </span>
-              <div className="flex-grow border-t border-gray-300 dark:border-gray-600"></div>
             </div>
 
-            <div
-              className={`flex justify-center w-full min-h-[40px] ${
-                !captchaToken || loading
-                  ? "pointer-events-none"
-                  : "pointer-events-auto"
-              }`}
-            >
-              <div className="relative w-fit max-w-full overflow-hidden rounded-[4px] border-none shadow-none bg-white">
-                <GoogleLogin
-                  onSuccess={handleGoogleLoginSuccess}
-                  onError={handleGoogleLoginError}
-                  theme="outline"
-                  shape="square"
-                  scope="profile email"
-                  text="continue_with"
-                  useOneTap
-                />
-
-                {loading && (
-                  <div
-                    className="absolute inset-0 z-50 bg-transparent cursor-not-allowed"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                  ></div>
-                )}
-              </div>
-            </div> */}
-
-            {googleLoginError && (
-              <p className="text-red-600 dark:text-red-400 text-center my-4">
-                {googleLoginError}
+            {error && (
+              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
+                {error}
               </p>
             )}
-          </>
-        ) : (
-          <OtpInputForm onOtpChange={handleOtpChange} />
-        )}
 
-        {otpError && (
-          <p className="text-red-600 dark:text-red-400 text-center my-4">
-            {otpError}
-          </p>
-        )}
+            <div className="flex justify-center py-2">
+              <TurnstileCaptcha
+                ref={captchaRef}
+                onVerify={(token) => setCaptchaToken(token)}
+              />
+            </div>
 
-        {otpResent && !otpError && (
-          <p className="text-green-600 dark:text-green-400 text-center my-4">
-            OTP sent successfully! Check your email.
-          </p>
-        )}
-
-        {otpResendError && (
-          <p className="text-red-600 dark:text-red-400 text-center my-4">
-            {otpResendError}
-          </p>
-        )}
-
-        {otpSent && (
-          <>
             <button
               type="submit"
-              onClick={handleOtpSubmit}
-              className="w-full py-3 text-sm cursor-pointer bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none transition duration-300 dark:bg-blue-500 dark:hover:bg-blue-400 ease-in-out transform hover:scale-x-95 hover:shadow-lg"
+              disabled={loading || !captchaToken}
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <>
+                  <TbLoader className="animate-spin text-xl mr-2" /> Registering...
+                </>
+              ) : (
+                <>
+                  Create Account
+                  <span className="absolute right-6 text-xl leading-none">→</span>
+                </>
+              )}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleOtpSubmit} className="space-y-5">
+            <div className="bg-purple-50 border border-purple-200/80 rounded-2xl p-4 flex gap-3 items-start">
+              <AiOutlineExclamationCircle className="text-purple-600 text-xl flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-slate-700 leading-relaxed">
+                Check your email <span className="font-bold text-purple-600">{maskEmail(formData.email)}</span> for the OTP. Check spam folder if needed.
+              </p>
+            </div>
+
+            <OtpInputForm onOtpChange={handleOtpChange} />
+
+            {otpError && (
+              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
+                {otpError}
+              </p>
+            )}
+
+            {otpResent && !otpError && (
+              <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
+                OTP sent successfully! Check your email.
+              </p>
+            )}
+
+            {otpResendError && (
+              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
+                {otpResendError}
+              </p>
+            )}
+
+            <button
+              type="submit"
               disabled={otpLoading}
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {otpLoading ? (
                 <>
-                  <TbLoader className="animate-spin text-xl inline-block mr-1" />{" "}
-                  Verifying OTP...
+                  <TbLoader className="animate-spin text-xl mr-2" /> Verifying OTP...
                 </>
               ) : (
-                "Verify OTP"
+                <>
+                  Verify OTP
+                  <span className="absolute right-6 text-xl leading-none">→</span>
+                </>
               )}
             </button>
             <div className="flex gap-4 mt-4">
               <button
                 type="button"
                 onClick={handleResendOtp}
-                className="w-full text-sm cursor-pointer text-blue-600 dark:text-blue-500 hover:text-blue-700 dark:hover:text-blue-400 focus:outline-none transition duration-300 ease-in-out transform hover:scale-x-95 hover:underline"
                 disabled={resendOtpLoading || !canResendOtp}
+                className={`flex-1 text-[14px] font-medium ${canResendOtp ? "text-purple-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
               >
                 {resendOtpLoading ? (
-                  <>
-                    <TbLoader className="animate-spin text-base inline-block mr-1" />{" "}
-                    Resending OTP...
-                  </>
+                  "Resending..."
                 ) : canResendOtp ? (
                   "Resend OTP"
                 ) : (
@@ -566,36 +478,69 @@ const Register = () => {
                 type="button"
                 onClick={handleWrongEmail}
                 disabled={wrongEmailLoading}
-                className="w-full text-sm cursor-pointer text-blue-600 dark:text-blue-500 hover:text-blue-700 dark:hover:text-blue-400 focus:outline-none transition duration-300 ease-in-out transform hover:scale-x-95 hover:underline"
+                className="flex-1 text-[14px] font-medium text-purple-600 hover:underline cursor-pointer"
               >
                 {wrongEmailLoading ? (
-                  <>
-                    <TbLoader className="animate-spin text-base inline-block mr-1" />{" "}
-                    Processing...
-                  </>
+                  "Processing..."
                 ) : (
                   "Wrong Email"
                 )}
               </button>
             </div>
-          </>
+          </form>
         )}
 
         {!isRegistered && !otpSent && (
-          <div className="mt-5 text-center">
-            <p className="text-sm text-gray-600 dark:text-gray-300">
+          <>
+            {/* OR Divider */}
+            <div className="flex items-center gap-4 my-6 text-slate-400 text-[13px] font-medium">
+              <div className="h-[1px] flex-1 bg-slate-200" />
+              <span>OR</span>
+              <div className="h-[1px] flex-1 bg-slate-200" />
+            </div>
+
+            {/* Google Login */}
+            <div className={`relative ${!captchaToken || loading ? "pointer-events-none opacity-60" : ""}`}>
+              <div className="flex justify-center rounded-xl overflow-hidden shadow-sm border border-purple-200/80">
+                <GoogleLogin
+                  onSuccess={handleGoogleLoginSuccess}
+                  onError={() => setGoogleLoginError("Google login failed. Please try again.")}
+                  theme="outline"
+                  shape="rectangular"
+                  text="continue_with"
+                  width="400"
+                />
+              </div>
+              {loading && (
+                <div
+                  className="absolute inset-0 z-50 cursor-not-allowed"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                />
+              )}
+            </div>
+
+            {googleLoginError && (
+              <p className="text-red-500 text-sm text-center mt-3 font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
+                {googleLoginError}
+              </p>
+            )}
+
+            <p className="text-center mt-8 text-[14px] text-slate-500 font-medium">
               Already have an account?{" "}
               <button
                 onClick={() => navigate("/login")}
-                className="text-blue-600 cursor-pointer dark:text-blue-400 hover:underline"
+                className="text-purple-600 font-medium cursor-pointer hover:underline ml-1"
               >
-                Login here
+                Sign in
               </button>
             </p>
-          </div>
+          </>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 };
 

@@ -82,6 +82,9 @@ const folderRoutes = require('./routes/folders');
 const notificationRoutes = require('./routes/notifications');
 const chatRoutes = require('./routes/chatRoutes');
 const executeRoutes = require('./routes/execute');
+const settingsRoutes = require('./routes/settings');
+const supportRoutes = require('./routes/support');
+const userRoutes = require('./routes/user');
 
 const app = express();
 
@@ -138,6 +141,9 @@ app.use('/api/folders', folderRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/execute', executeRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/support', supportRoutes);
+app.use('/api/user', userRoutes);
 
 const PORT = process.env.PORT || 5000;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;

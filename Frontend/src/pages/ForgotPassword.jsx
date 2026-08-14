@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { AiOutlineExclamationCircle } from "react-icons/ai";
 import { TbLoader } from "react-icons/tb";
-import InputField from "../utils/InputField";
+import { HiOutlineMail, HiOutlineLockClosed, HiOutlineEye, HiOutlineEyeOff } from "react-icons/hi";
 import TurnstileCaptcha from "../utils/TurnstileCaptcha";
 import OtpInputForm from "../utils/OtpInputForm";
 import { apiFetch } from "../utils/apifetch";
+import AuthLayout from "../components/AuthLayout";
 import {
   SESSION_STORAGE_SHARELINKS_KEY,
   SESSION_STORAGE_FETCH_STATUS_KEY,
@@ -39,7 +40,6 @@ const ForgotPassword = () => {
   const [countdown, setCountdown] = useState(30);
 
   const captchaRef = useRef(null);
-
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -66,20 +66,20 @@ const ForgotPassword = () => {
       setConfirmPassword(value);
     }
     if (error) {
-      setError("Try Again!");
+      setError("");
     }
   };
 
   const handleClearOTPEror = () => {
     if (otpResendError) {
-      setOtpResendError("Try Again!");
+      setOtpResendError("");
     }
   };
 
   const handleOtpChange = (newOtp) => {
     setOtp(newOtp);
     if (error) {
-      setError("Try Again!");
+      setError("");
     }
   };
 
@@ -93,76 +93,44 @@ const ForgotPassword = () => {
   const handleSubmitEmail = async (e) => {
     e.preventDefault();
 
-    if (loading) return;
-
     if (!captchaToken) {
       setError("Please complete CAPTCHA");
       return;
     }
-
-    if (!email) {
-      setSuccess("");
-      setError("Please enter your email.");
+    if (!EMAIL_REGEX.test(email.trim())) {
+      setError("Invalid email format");
       return;
     }
-
-    if (!EMAIL_REGEX.test(email)) {
-      setSuccess("");
-      setError("Invalid email format");
-      return false;
-    }
-
     setLoading(true);
+    setError("");
+    setSuccess("");
 
     try {
-      const emailCheckResponse = await apiFetch(
-        `${BACKEND_API_URL}/api/check-email-exists`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim(),
-            turnstileToken: captchaToken,
-          }),
-        }
-      );
-
-      if (!emailCheckResponse.ok) {
-        const data = await emailCheckResponse.json();
-        setSuccess("");
-        setError(data.msg || "Email not found.");
-        return;
-      }
-
-      const response = await apiFetch(
-        `${BACKEND_API_URL}/api/forgot-password`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email: email.trim() }),
-        }
-      );
-
-      if (!response.ok) {
-        const data = await response.json();
-        setSuccess("");
-        setError(data.msg || "Server error, please try again.");
-        return;
-      }
-
+      const response = await apiFetch(`${BACKEND_API_URL}/api/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), turnstileToken: captchaToken }),
+      });
       const data = await response.json();
-
-      setError("");
-      setSuccess("OTP Sent Successfully");
+      if (!response.ok) throw new Error(data.msg || "Failed to send OTP.");
+      setSuccess("OTP sent successfully. Please check your email.");
       setEmailVerified(true);
-      setOtpResent(true);
+      setCanResendOtp(false);
+      setCountdown(30);
+
+      // Start countdown
+      let interval = setInterval(() => {
+        setCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(interval);
+            setCanResendOtp(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
     } catch (err) {
-      setSuccess("");
-      setError("Server error, please try again.");
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
       setCaptchaToken(null);
@@ -171,94 +139,72 @@ const ForgotPassword = () => {
   };
 
   const handleResendOtp = async () => {
+    if (!canResendOtp) return;
+
     setResendOtpLoading(true);
+    setError("");
     setOtpResendError("");
+    setSuccess("");
+    setOtpResent(false);
 
     try {
-      const response = await apiFetch(
-        `${BACKEND_API_URL}/api/resend-otp?forgot-password=true`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim(),
-          }),
-        }
-      );
+      const response = await apiFetch(`${BACKEND_API_URL}/api/resend-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+
+      const data = await response.json();
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.msg || "Error resending OTP.");
+        throw new Error(data.msg || "Failed to resend OTP.");
       }
-
       setOtpResent(true);
+      setSuccess("OTP resent successfully. Please check your email.");
       setCanResendOtp(false);
       setCountdown(30);
-      setError("");
-      setSuccess("OTP resent successfully! Check your email.");
-    } catch (err) {
-      setSuccess("");
-      setOtpResendError("Server error while resending OTP.");
-    } finally {
-      handleClearOTPEror();
-      setResendOtpLoading(false);
-    }
-  };
 
-  useEffect(() => {
-    let timer;
-    if (!canResendOtp) {
-      timer = setInterval(() => {
+      let interval = setInterval(() => {
         setCountdown((prev) => {
-          if (prev === 1) {
-            clearInterval(timer);
+          if (prev <= 1) {
+            clearInterval(interval);
             setCanResendOtp(true);
+            return 0;
           }
           return prev - 1;
         });
       }, 1000);
+    } catch (err) {
+      setError(err.message || "Failed to resend OTP.");
+    } finally {
+      setResendOtpLoading(false);
     }
-    return () => clearInterval(timer);
-  }, [canResendOtp]);
+  };
 
   const handleSubmitOtp = async (e) => {
     e.preventDefault();
-    if (!otp) {
-      setSuccess("");
-      setError("Please enter the OTP.");
+
+    if (loading) return;
+    if (otp.length < 6) {
+      setError("Please enter a valid 6-digit OTP.");
       return;
     }
-
     setLoading(true);
+    setError("");
+    setSuccess("");
 
     try {
-      const response = await apiFetch(`${BACKEND_API_URL}/api/reset-password`, {
+      const response = await apiFetch(`${BACKEND_API_URL}/api/verify-otp`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: email.trim(),
-          otp: otp.trim?.() ?? otp,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), otp }),
       });
-
-      if (!response.ok) {
-        const data = await response.json();
-        setSuccess("");
-        setError(data.msg || "Invalid OTP or OTP expired.");
-        return;
-      }
-
       const data = await response.json();
-      setError("");
-      setSuccess("OTP Verified Successfully");
+      if (!response.ok) throw new Error(data.msg || "Invalid OTP");
+      setSuccess("OTP verified successfully!");
       setOtpVerified(true);
     } catch (err) {
-      setSuccess("");
-      setError("Server error, please try again.");
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -266,278 +212,287 @@ const ForgotPassword = () => {
 
   const handleSubmitNewPassword = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    if (newPassword.trim().length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+    if (!PASSWORD_REGEX.test(newPassword.trim())) {
+      setError(
+        "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character."
+      );
+      return;
+    }
     if (newPassword !== confirmPassword) {
-      setSuccess("");
       setError("Passwords do not match.");
       return;
     }
 
-    if (newPassword.length < 8 || confirmPassword.length < 8) {
-      setSuccess("");
-      setError("Password must be at least 8 characters long.");
-      return;
-    }
-
-    if (
-      !PASSWORD_REGEX.test(newPassword) ||
-      !PASSWORD_REGEX.test(confirmPassword)
-    ) {
-      setSuccess("");
-      setError("Invalid password format");
-      return false;
-    }
-
     setLoading(true);
+    setError("");
+    setSuccess("");
 
     try {
-      const response = await apiFetch(
-        `${BACKEND_API_URL}/api/update-password`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim(),
-            otp: otp.trim?.() ?? otp,
-            password: newPassword.trim(),
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        const data = await response.json();
-        setSuccess("");
-        setError(data.msg || "Error updating password.");
-        return;
-      }
+      const response = await apiFetch(`${BACKEND_API_URL}/api/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), newPassword: newPassword.trim(), otp }),
+      });
 
       const data = await response.json();
-      setError("");
-      setSuccess("Password reset successfully");
+      if (!response.ok) throw new Error(data.msg || "Password reset failed");
 
+      setSuccess("Password reset successfully! Redirecting...");
       setTimeout(() => {
-        navigate("/login");
-        localStorage.removeItem(LOCAL_STORAGE_TOKEN_KEY);
-        localStorage.removeItem(LOCAL_STORAGE_USERNAME_KEY);
-        localStorage.removeItem(LOCAL_STORAGE_LOGIN_KEY);
-        localStorage.removeItem(LOCAL_STORAGE_GOOGLE_USER);
-        sessionStorage.removeItem(SESSION_STORAGE_FETCH_STATUS_KEY);
-        sessionStorage.removeItem(SESSION_STORAGE_SHARELINKS_KEY);
-
-        location.reload();
-      }, 500);
+        if (isLogin) {
+          localStorage.setItem(LOCAL_STORAGE_TOKEN_KEY, data.token);
+          localStorage.setItem(LOCAL_STORAGE_USERNAME_KEY, data.username);
+          localStorage.setItem(LOCAL_STORAGE_LOGIN_KEY, "true");
+          localStorage.setItem(LOCAL_STORAGE_GOOGLE_USER, data.isgoogleuser);
+          sessionStorage.removeItem(SESSION_STORAGE_SHARELINKS_KEY);
+          sessionStorage.removeItem(SESSION_STORAGE_FETCH_STATUS_KEY);
+          navigate("/");
+          location.reload();
+        } else {
+          navigate("/login");
+        }
+      }, 2000);
     } catch (err) {
-      setSuccess("");
-      setError("Server error, please try again.");
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex items-center justify-center min-h-[80vh] bg-gray-100 dark:bg-gray-900">
-      <div className="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
-        <h2 className="text-3xl font-semibold text-center text-gray-700 dark:text-gray-200 mb-6">
-          {emailVerified && !otpVerified
-            ? "OTP Verification"
-            : otpVerified
-            ? "Set New Password"
-            : "Forgot Password"}
-        </h2>
+    <AuthLayout>
+      <div className="w-full max-w-md mx-auto">
+        {/* Title Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-[28px] font-bold text-slate-900 tracking-tight">
+            {!emailVerified
+              ? "Forgot Password?"
+              : !otpVerified
+              ? "Verify OTP"
+              : "Create New Password"}
+          </h1>
+          <p className="text-[15px] text-slate-500 mt-2 font-medium">
+            {!emailVerified
+              ? "Enter your email to receive an OTP"
+              : !otpVerified
+              ? "Enter the 6-digit OTP sent to your email"
+              : "Please enter your new password below"}
+          </p>
+        </div>
 
         {!emailVerified && (
-          <form onSubmit={handleSubmitEmail}>
-            <InputField
-              label="Email"
-              type="email"
-              value={email}
-              onChange={handleInputChange}
-              required
-              name="email"
-              disabled={loading}
-            />
+          <form onSubmit={handleSubmitEmail} className="space-y-5">
+            <div className="relative flex items-center">
+              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+                <HiOutlineMail />
+              </div>
+              <input
+                type="email"
+                name="email"
+                placeholder="Email address"
+                value={email}
+                onChange={handleInputChange}
+                required
+                disabled={loading}
+                className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+              />
+            </div>
 
             {error && (
-              <p className="text-red-600 dark:text-red-400 text-center my-4">
+              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
                 {error}
               </p>
             )}
 
-            <div className="flex justify-center my-2">
-              <TurnstileCaptcha
-                ref={captchaRef}
-                onVerify={(token) => {
-                  setCaptchaToken(token);
-                }}
-              />
+            <div className="flex justify-center py-2">
+              <TurnstileCaptcha ref={captchaRef} onVerify={(token) => setCaptchaToken(token)} />
             </div>
 
             {otpResent && !error && (
-              <p className="text-green-600 dark:text-green-400 text-center my-4">
+              <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
                 OTP sent successfully! Check your email.
               </p>
             )}
 
             {success && (
-              <p className="text-green-600 dark:text-green-400 text-center my-4">
+              <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
                 {success}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full p-2 text-sm cursor-pointer bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none transition duration-300 dark:bg-blue-500 dark:hover:bg-blue-400 ease-in-out transform hover:scale-x-95 hover:shadow-lg"
               disabled={loading || !captchaToken}
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <TbLoader className="animate-spin inline-block mr-1" />{" "}
-                  Sending OTP...
+                  <TbLoader className="animate-spin text-xl mr-2" /> Sending OTP...
                 </>
               ) : (
-                "Send OTP"
+                <>
+                  Send OTP
+                  <span className="absolute right-6 text-xl leading-none">→</span>
+                </>
               )}
             </button>
           </form>
         )}
 
         {emailVerified && !otpVerified && (
-          <form onSubmit={handleSubmitOtp}>
-            <div className="mt-4 p-4 mb-6 bg-blue-100 dark:bg-blue-900 border border-blue-200 dark:border-blue-600 rounded-md shadow-lg max-w-full sm:max-w-md mx-auto">
-              <div className="flex items-center">
-                <AiOutlineExclamationCircle className="mr-2 text-xl" />
-                <p className="text-sm text-justify flex-1">
-                  Please check your email{" "}
-                  <span
-                    title={email}
-                    className="font-medium underline underline-offset-2"
-                  >
-                    {maskEmail(email)}
-                  </span>{" "}
-                  for the OTP. If you don't see it, be sure to check your{" "}
-                  <span className="font-bold">spam folder</span>.{" "}
-                  <span className="italic">
-                    If the OTP doesn't appear in your inbox, try using a
-                    different email address.
-                  </span>
-                </p>
-              </div>
+          <form onSubmit={handleSubmitOtp} className="space-y-5">
+            <div className="bg-purple-50 border border-purple-200/80 rounded-2xl p-4 flex gap-3 items-start">
+              <AiOutlineExclamationCircle className="text-purple-600 text-xl flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-slate-700 leading-relaxed">
+                Check your email <span className="font-bold text-purple-600">{maskEmail(email)}</span> for the OTP. Check spam folder if needed.
+              </p>
             </div>
-            <OtpInputForm onOtpChange={handleOtpChange} />{" "}
+
+            <OtpInputForm onOtpChange={handleOtpChange} />
+
             {error && (
-              <p className="text-red-600 dark:text-red-400 text-center my-4">
+              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
                 {error}
               </p>
             )}
+
             {success && (
-              <p className="text-green-600 dark:text-green-400 text-center my-4">
+              <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
                 {success}
               </p>
             )}
+
             <button
               type="submit"
-              className="w-full p-2 text-sm cursor-pointer bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none transition duration-300 dark:bg-blue-500 dark:hover:bg-blue-400 ease-in-out transform hover:scale-x-95 hover:shadow-lg"
               disabled={loading}
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <TbLoader className="animate-spin inline-block mr-1" />{" "}
-                  Verifying OTP...
+                  <TbLoader className="animate-spin text-xl mr-2" /> Verifying OTP...
                 </>
               ) : (
-                "Verify OTP"
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleResendOtp}
-              className="w-full text-sm cursor-pointer text-blue-600 dark:text-blue-500 hover:text-blue-700 dark:hover:text-blue-400 focus:outline-none transition duration-300 ease-in-out transform hover:scale-x-95 hover:underline mt-4"
-              disabled={resendOtpLoading || !canResendOtp}
-            >
-              {resendOtpLoading ? (
                 <>
-                  <TbLoader className="animate-spin text-xl inline-block mr-1" />{" "}
-                  Resending OTP...
+                  Verify OTP
+                  <span className="absolute right-6 text-xl leading-none">→</span>
                 </>
-              ) : canResendOtp ? (
-                "Resend OTP"
-              ) : (
-                `Wait ${countdown}s`
               )}
             </button>
+
+            <div className="text-center pt-2">
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={resendOtpLoading || !canResendOtp}
+                className={`text-[14px] font-medium ${canResendOtp ? "text-purple-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
+              >
+                {resendOtpLoading
+                  ? "Resending OTP..."
+                  : canResendOtp
+                  ? "Resend OTP"
+                  : `Wait ${countdown}s`}
+              </button>
+            </div>
           </form>
         )}
 
         {otpVerified && (
-          <form onSubmit={handleSubmitNewPassword}>
-            <InputField
-              label="New Password"
-              type={shownewPassword ? "text" : "password"}
-              value={newPassword}
-              onChange={handleInputChange}
-              required
-              name="newPassword"
-              showPassword={shownewPassword}
-              onTogglePassword={() => setshownewPassword((prev) => !prev)}
-              disabled={loading}
-            />
+          <form onSubmit={handleSubmitNewPassword} className="space-y-5">
+            <div className="relative flex items-center">
+              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+                <HiOutlineLockClosed />
+              </div>
+              <input
+                type={shownewPassword ? "text" : "password"}
+                name="newPassword"
+                placeholder="New Password"
+                value={newPassword}
+                onChange={handleInputChange}
+                required
+                disabled={loading}
+                className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setshownewPassword((prev) => !prev)}
+                className="absolute right-4 text-slate-600 hover:text-slate-800 cursor-pointer text-xl p-1 transition-colors"
+              >
+                {shownewPassword ? <HiOutlineEyeOff /> : <HiOutlineEye />}
+              </button>
+            </div>
 
-            <InputField
-              label="Confirm Password"
-              type={showConfirmPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={handleInputChange}
-              required
-              name="confirmPassword"
-              showPassword={showConfirmPassword}
-              onTogglePassword={() => setShowconfirmPassword((prev) => !prev)}
-              disabled={loading}
-            />
+            <div className="relative flex items-center">
+              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+                <HiOutlineLockClosed />
+              </div>
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                name="confirmPassword"
+                placeholder="Confirm Password"
+                value={confirmPassword}
+                onChange={handleInputChange}
+                required
+                disabled={loading}
+                className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowconfirmPassword((prev) => !prev)}
+                className="absolute right-4 text-slate-600 hover:text-slate-800 cursor-pointer text-xl p-1 transition-colors"
+              >
+                {showConfirmPassword ? <HiOutlineEyeOff /> : <HiOutlineEye />}
+              </button>
+            </div>
 
             {error && (
-              <p className="text-red-600 dark:text-red-400 text-center my-4">
+              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
                 {error}
               </p>
             )}
 
             {success && (
-              <p className="text-green-600 dark:text-green-400 text-center my-4">
+              <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
                 {success}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full p-2 cursor-pointer text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none transition duration-300 dark:bg-blue-500 dark:hover:bg-blue-400 ease-in-out transform hover:scale-x-95 hover:shadow-lg"
               disabled={loading}
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <TbLoader className="animate-spin text-xl inline-block mr-1" />{" "}
-                  Resetting Password...
+                  <TbLoader className="animate-spin text-xl mr-2" /> Resetting Password...
                 </>
               ) : (
-                "Reset Password"
+                <>
+                  Reset Password
+                  <span className="absolute right-6 text-xl leading-none">→</span>
+                </>
               )}
             </button>
           </form>
         )}
 
         {!isLogin && (
-          <div className="mt-4 text-center">
-            <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">
-              <button
-                onClick={() => navigate("/login")}
-                className="text-blue-600 cursor-pointer dark:text-blue-400 hover:underline"
-              >
-                Login
-              </button>
-            </p>
-          </div>
+          <p className="text-center mt-8 text-[14px] text-slate-500 font-medium">
+            Remember your password?{" "}
+            <button
+              onClick={() => navigate("/login")}
+              className="text-purple-600 font-medium cursor-pointer hover:underline ml-1"
+            >
+              Sign in
+            </button>
+          </p>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 };
 

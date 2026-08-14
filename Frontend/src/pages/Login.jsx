@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { TbLoader } from "react-icons/tb";
+import { HiOutlineMail, HiOutlineLockClosed, HiOutlineEye, HiOutlineEyeOff } from "react-icons/hi";
 import { GoogleLogin } from "@react-oauth/google";
-import InputField from "../utils/InputField";
 import TurnstileCaptcha from "../utils/TurnstileCaptcha";
 import { apiFetch } from "../utils/apifetch";
+import AuthLayout from "../components/AuthLayout";
 import {
   SESSION_STORAGE_SHARELINKS_KEY,
   LOCAL_STORAGE_TOKEN_KEY,
@@ -17,22 +18,19 @@ import {
 } from "../utils/constants";
 
 const Login = () => {
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
+  const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [googleLoginError, setGoogleLoginError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [captchaToken, setCaptchaToken] = useState(null);
+  const [rememberMe, setRememberMe] = useState(false);
 
   const captchaRef = useRef(null);
-
   const navigate = useNavigate();
 
   useEffect(() => {
-    document.title = "Login";
+    document.title = "Login – Online IDE";
   }, []);
 
   const handleAuthSuccess = (data) => {
@@ -41,18 +39,13 @@ const Login = () => {
     localStorage.setItem(LOCAL_STORAGE_LOGIN_KEY, "true");
     localStorage.setItem(LOCAL_STORAGE_GOOGLE_USER, data.isgoogleuser);
     sessionStorage.removeItem(SESSION_STORAGE_SHARELINKS_KEY);
-
     navigate("/");
     location.reload();
   };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prevData) => ({
-      ...prevData,
-      [name]: value,
-    }));
-
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (error || googleLoginError) {
       setError("");
       setGoogleLoginError("");
@@ -65,7 +58,7 @@ const Login = () => {
       return false;
     }
     if (formData.password.trim().length < 8) {
-      setError("Password must be at least 8 characters long");
+      setError("Password must be at least 8 characters");
       return false;
     }
     if (!PASSWORD_REGEX.test(formData.password.trim())) {
@@ -77,23 +70,15 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (loading) return;
-
     if (!validateForm()) return;
-
     if (!captchaToken) {
       setError("Please complete CAPTCHA");
       return;
     }
-
     setLoading(true);
-
-    if (error || googleLoginError) {
-      setError("");
-      setGoogleLoginError("");
-    }
-
+    setError("");
+    setGoogleLoginError("");
     try {
       const response = await apiFetch(`${BACKEND_API_URL}/api/login`, {
         method: "POST",
@@ -104,18 +89,13 @@ const Login = () => {
           turnstileToken: captchaToken,
         }),
       });
-
       const data = await response.json();
       if (!response.ok) {
-        if (data.msg === "Email not verified") {
-          setError(
-            "Email is not verified. Please check your inbox or register again."
-          );
-        } else {
-          setError(data.msg || "Invalid credentials!");
-        }
-
-        setLoading(false);
+        setError(
+          data.msg === "Email not verified"
+            ? "Email not verified. Please check your inbox."
+            : data.msg || "Invalid credentials!"
+        );
         return;
       }
       handleAuthSuccess(data);
@@ -133,29 +113,22 @@ const Login = () => {
       setGoogleLoginError("Please complete CAPTCHA first");
       return;
     }
-
     setLoading(true);
-
-    if (error || googleLoginError) {
-      setError("");
-      setGoogleLoginError("");
-    }
-
+    setError("");
+    setGoogleLoginError("");
     try {
-      const idToken = credentialResponse.credential;
       const response = await apiFetch(`${BACKEND_API_URL}/api/auth/google`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: idToken, turnstileToken: captchaToken }),
+        body: JSON.stringify({
+          token: credentialResponse.credential,
+          turnstileToken: captchaToken,
+        }),
       });
-
       const data = await response.json();
-      if (!response.ok) {
-        throw new Error("Google authentication failed.");
-      }
-
+      if (!response.ok) throw new Error("Google authentication failed.");
       handleAuthSuccess(data);
-    } catch (err) {
+    } catch {
       setGoogleLoginError("Google login failed. Please try again.");
     } finally {
       setLoading(false);
@@ -164,134 +137,162 @@ const Login = () => {
     }
   };
 
-  const handleGoogleLoginError = () => {
-    setGoogleLoginError("Google login failed. Please try again.");
-  };
-
   return (
-    <div className="flex items-center justify-center min-h-[80dvh] bg-gray-100 dark:bg-gray-900">
-      <div className="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
-        <h2 className="text-3xl font-semibold text-center text-gray-700 dark:text-gray-200 mb-6">
-          Login
-        </h2>
-        <form onSubmit={handleSubmit}>
-          <InputField
-            label="Email"
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleInputChange}
-            required
-            disabled={loading}
-          />
-          <InputField
-            label="Password"
-            type={showPassword ? "text" : "password"}
-            name="password"
-            value={formData.password}
-            onChange={handleInputChange}
-            required
-            showPassword={showPassword}
-            onTogglePassword={() => setShowPassword((prev) => !prev)}
-            disabled={loading}
-          />
+    <AuthLayout>
+      <div className="w-full max-w-md mx-auto">
+        {/* Title Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-[28px] font-bold text-slate-900 tracking-tight flex items-center justify-center gap-2">
+            Welcome Back! <span className="waving-hand text-3xl">👋</span>
+          </h1>
+          <p className="text-[15px] text-slate-500 mt-2 font-medium">
+            Sign in to continue your coding journey
+          </p>
+        </div>
 
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Email Field */}
+          <div className="relative flex items-center">
+            <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <HiOutlineMail />
+            </div>
+            <input
+              type="email"
+              name="email"
+              placeholder="Email address"
+              value={formData.email}
+              onChange={handleInputChange}
+              required
+              disabled={loading}
+              autoComplete="email"
+              className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+            />
+          </div>
+
+          {/* Password Field */}
+          <div className="relative flex items-center">
+            <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <HiOutlineLockClosed />
+            </div>
+            <input
+              type={showPassword ? "text" : "password"}
+              name="password"
+              placeholder="Password"
+              value={formData.password}
+              onChange={handleInputChange}
+              required
+              disabled={loading}
+              autoComplete="current-password"
+              className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((p) => !p)}
+              className="absolute right-4 text-slate-600 hover:text-slate-800 cursor-pointer text-xl p-1 transition-colors"
+            >
+              {showPassword ? <HiOutlineEyeOff /> : <HiOutlineEye />}
+            </button>
+          </div>
+
+          {/* Remember me & Forgot Password */}
+          <div className="flex items-center justify-between pt-1">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 rounded text-purple-600 accent-purple-600 border-slate-300 focus:ring-purple-500 cursor-pointer"
+              />
+              <span className="text-[14px] font-medium text-slate-800">Remember me</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => navigate("/forgot-password")}
+              className="text-[14px] font-medium text-purple-600 hover:text-purple-700 cursor-pointer transition-colors"
+            >
+              Forgot Password?
+            </button>
+          </div>
+
+          {/* Errors */}
           {error && (
-            <p className="text-red-600 dark:text-red-400 text-center mb-4">
+            <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
               {error}
             </p>
           )}
 
-          <div className="flex justify-center my-2">
-            <TurnstileCaptcha
-              ref={captchaRef}
-              onVerify={(token) => {
-                setCaptchaToken(token);
-              }}
-            />
+          {/* Captcha */}
+          <div className="flex justify-center py-2">
+            <TurnstileCaptcha ref={captchaRef} onVerify={(token) => setCaptchaToken(token)} />
           </div>
 
+          {/* Sign In Button */}
           <button
             type="submit"
-            className="w-full py-3 cursor-pointer text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none transition duration-300 dark:bg-blue-500 dark:hover:bg-blue-400 ease-in-out transform hover:scale-x-95 hover:shadow-lg"
             disabled={loading || !captchaToken}
+            className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {loading ? (
               <>
-                <TbLoader className="animate-spin text-xl inline-block mr-1" />
-                Logging in...
+                <TbLoader className="animate-spin text-xl mr-2" /> Signing in...
               </>
             ) : (
-              "Login"
+              <>
+                Sign In
+                <span className="absolute right-6 text-xl leading-none">→</span>
+              </>
             )}
           </button>
         </form>
 
-        {/* <div className="my-6 flex items-center">
-          <div className="flex-grow border-t border-gray-300 dark:border-gray-600"></div>
-          <span className="flex-shrink mx-4 text-gray-500 dark:text-gray-400">
-            OR
-          </span>
-          <div className="flex-grow border-t border-gray-300 dark:border-gray-600"></div>
+        {/* OR Divider */}
+        <div className="flex items-center gap-4 my-6 text-slate-400 text-[13px] font-medium">
+          <div className="h-[1px] flex-1 bg-slate-200" />
+          <span>OR</span>
+          <div className="h-[1px] flex-1 bg-slate-200" />
         </div>
 
-        <div
-          className={`flex justify-center w-full min-h-[40px] ${
-            !captchaToken || loading
-              ? "pointer-events-none"
-              : "pointer-events-auto"
-          }`}
-        >
-          <div className="relative w-fit max-w-full overflow-hidden rounded-[4px] border-none shadow-none bg-white">
+        {/* Google Login */}
+        <div className={`relative ${!captchaToken || loading ? "pointer-events-none opacity-60" : ""}`}>
+          <div className="flex justify-center rounded-xl overflow-hidden shadow-sm border border-purple-200/80">
             <GoogleLogin
               onSuccess={handleGoogleLoginSuccess}
-              onError={handleGoogleLoginError}
+              onError={() => setGoogleLoginError("Google login failed. Please try again.")}
               theme="outline"
-              shape="square"
-              scope="profile email"
+              shape="rectangular"
               text="continue_with"
-              useOneTap
+              width="400"
             />
-
-            {loading && (
-              <div
-                className="absolute inset-0 z-50 bg-transparent cursor-not-allowed"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-              ></div>
-            )}
           </div>
-        </div> */}
+          {loading && (
+            <div
+              className="absolute inset-0 z-50 cursor-not-allowed"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            />
+          )}
+        </div>
 
         {googleLoginError && (
-          <p className="text-red-600 dark:text-red-400 text-center my-4">
+          <p className="text-red-500 text-sm text-center mt-3 font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
             {googleLoginError}
           </p>
         )}
 
-        <div className="mt-5 text-center">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            Don't have an account?{" "}
-            <button
-              onClick={() => navigate("/register")}
-              className="text-blue-600 cursor-pointer dark:text-blue-400 hover:underline"
-            >
-              Register here
-            </button>
-          </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">
-            <button
-              onClick={() => navigate("/forgot-password")}
-              className="text-blue-600 cursor-pointer dark:text-blue-400 hover:underline"
-            >
-              Forgot Password
-            </button>
-          </p>
-        </div>
+        {/* Switch to Register */}
+        <p className="text-center mt-8 text-[14px] text-slate-500 font-medium">
+          Don't have an account?{" "}
+          <button
+            onClick={() => navigate("/register")}
+            className="text-purple-600 font-medium cursor-pointer hover:underline ml-1"
+          >
+            Create one
+          </button>
+        </p>
       </div>
-    </div>
+    </AuthLayout>
   );
 };
 
