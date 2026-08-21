@@ -307,13 +307,13 @@ const Register = () => {
         </div>
 
         {isRegistered && !otpSent && (
-          <div className="bg-purple-50 border border-purple-200/80 rounded-2xl p-4 flex gap-3 items-start mb-6">
-            <AiOutlineExclamationCircle className="text-purple-600 text-xl flex-shrink-0 mt-0.5" />
+          <div className="bg-blue-50 border border-blue-200/80 rounded-2xl p-4 flex gap-3 items-start mb-6">
+            <AiOutlineExclamationCircle className="text-blue-600 text-xl flex-shrink-0 mt-0.5" />
             <p className="text-sm text-slate-700 leading-relaxed">
               We've sent a verification code to{" "}
               <span
                 title={formData.email}
-                className="font-bold text-purple-600"
+                className="font-bold text-blue-600"
               >
                 {maskEmail(formData.email)}
               </span>{" "}
@@ -327,7 +327,7 @@ const Register = () => {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Username Field */}
             <div className="relative flex items-center">
-              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
                 <HiOutlineUser />
               </div>
               <input
@@ -338,13 +338,13 @@ const Register = () => {
                 onChange={handleInputChange}
                 required
                 disabled={loading}
-                className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+                className="w-full pl-12 pr-4 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
             </div>
 
             {/* Email Field */}
             <div className="relative flex items-center">
-              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
                 <HiOutlineMail />
               </div>
               <input
@@ -355,13 +355,13 @@ const Register = () => {
                 onChange={handleInputChange}
                 required
                 disabled={loading}
-                className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+                className="w-full pl-12 pr-4 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
             </div>
 
             {/* Password Field */}
             <div className="relative flex items-center">
-              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
                 <HiOutlineLockClosed />
               </div>
               <input
@@ -372,7 +372,7 @@ const Register = () => {
                 onChange={handleInputChange}
                 required
                 disabled={loading}
-                className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+                className="w-full pl-12 pr-12 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
               <button
                 type="button"
@@ -415,10 +415,10 @@ const Register = () => {
           </form>
         ) : (
           <form onSubmit={handleOtpSubmit} className="space-y-5">
-            <div className="bg-purple-50 border border-purple-200/80 rounded-2xl p-4 flex gap-3 items-start">
-              <AiOutlineExclamationCircle className="text-purple-600 text-xl flex-shrink-0 mt-0.5" />
+            <div className="bg-blue-50 border border-blue-200/80 rounded-2xl p-4 flex gap-3 items-start">
+              <AiOutlineExclamationCircle className="text-blue-600 text-xl flex-shrink-0 mt-0.5" />
               <p className="text-sm text-slate-700 leading-relaxed">
-                Check your email <span className="font-bold text-purple-600">{maskEmail(formData.email)}</span> for the OTP. Check spam folder if needed.
+                Check your email <span className="font-bold text-blue-600">{maskEmail(formData.email)}</span> for the OTP. Check spam folder if needed.
               </p>
             </div>
 
@@ -463,7 +463,7 @@ const Register = () => {
                 type="button"
                 onClick={handleResendOtp}
                 disabled={resendOtpLoading || !canResendOtp}
-                className={`flex-1 text-[14px] font-medium ${canResendOtp ? "text-purple-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
+                className={`flex-1 text-[14px] font-medium ${canResendOtp ? "text-blue-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
               >
                 {resendOtpLoading ? (
                   "Resending..."
@@ -478,7 +478,7 @@ const Register = () => {
                 type="button"
                 onClick={handleWrongEmail}
                 disabled={wrongEmailLoading}
-                className="flex-1 text-[14px] font-medium text-purple-600 hover:underline cursor-pointer"
+                className="flex-1 text-[14px] font-medium text-blue-600 hover:underline cursor-pointer"
               >
                 {wrongEmailLoading ? (
                   "Processing..."
@@ -501,7 +501,7 @@ const Register = () => {
 
             {/* Google Login */}
             <div className={`relative ${!captchaToken || loading ? "pointer-events-none opacity-60" : ""}`}>
-              <div className="flex justify-center rounded-xl overflow-hidden shadow-sm border border-purple-200/80">
+              <div className="flex justify-center rounded-xl overflow-hidden shadow-sm border border-blue-200/80">
                 <GoogleLogin
                   onSuccess={handleGoogleLoginSuccess}
                   onError={() => setGoogleLoginError("Google login failed. Please try again.")}
@@ -532,7 +532,7 @@ const Register = () => {
               Already have an account?{" "}
               <button
                 onClick={() => navigate("/login")}
-                className="text-purple-600 font-medium cursor-pointer hover:underline ml-1"
+                className="text-blue-600 font-medium cursor-pointer hover:underline ml-1"
               >
                 Sign in
               </button>

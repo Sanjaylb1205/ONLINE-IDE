@@ -15,7 +15,7 @@ const MainBody = ({ isDarkMode, toggleTheme }) => {
   const toggleAIAssistant = () => setIsAIAssistantOpen(!isAIAssistantOpen);
 
   return (
-    <div className="min-h-screen flex bg-[#f8f9fa] dark:bg-gray-900 dark:text-white select-none dark:[color-scheme:dark] overflow-hidden">
+    <div className="min-h-screen flex bg-blue-50 dark:bg-[#000c18] dark:text-white select-none dark:[color-scheme:dark] overflow-hidden">
       {!isAuthPage && <Sidebar onAIAssistantClick={toggleAIAssistant} />}
       <div className="flex flex-col flex-grow overflow-y-auto w-full relative">
         <Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} />
@@ -33,7 +33,7 @@ const MainBody = ({ isDarkMode, toggleTheme }) => {
               className={`fixed bottom-6 right-6 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg transition-all duration-300 z-[60] ${
                 isAIAssistantOpen 
                   ? "bg-gray-800 hover:bg-gray-900 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200" 
-                  : "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/30"
+                  : "bg-blue-600 hover:bg-blue-700 shadow-blue-500/30"
               }`}
             >
               {isAIAssistantOpen ? (

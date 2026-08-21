@@ -51,6 +51,10 @@ function setupWebSocketServer(server) {
                 executionManager.killProcess(currentExecutionId);
             }
         });
+
+        ws.on('error', (err) => {
+            console.error('WebSocket error:', err.message);
+        });
     });
 }
 

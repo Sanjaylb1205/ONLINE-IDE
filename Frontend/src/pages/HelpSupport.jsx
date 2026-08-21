@@ -5,7 +5,7 @@ import {
 } from "react-icons/fi";
 import { BsPuzzle, BsLightbulb, BsChatDots } from "react-icons/bs";
 import { BiHelpCircle } from "react-icons/bi";
-import { LOCAL_STORAGE_TOKEN_KEY } from "../utils/constants";
+import { LOCAL_STORAGE_TOKEN_KEY, BACKEND_API_URL } from "../utils/constants";
 
 const allArticles = [
   { id: 1, category: "Quick Help", title: "Getting Started", desc: "Learn the basics of Online IDE", content: "Welcome to Online IDE! To get started, simply click on the 'New File' button in the sidebar. You can choose from over 20+ supported languages. Once your file is created, start typing your code. Our editor comes with built-in syntax highlighting and autocomplete." },
@@ -62,7 +62,7 @@ const HelpSupport = () => {
 
     try {
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-      const response = await fetch(`http://localhost:5000/api/chat/stream`, {
+      const response = await fetch(`${BACKEND_API_URL}/api/chat/stream`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -118,7 +118,7 @@ const HelpSupport = () => {
 
     try {
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-      const response = await fetch(`http://localhost:5000/api/support/ticket`, {
+      const response = await fetch(`${BACKEND_API_URL}/api/support/ticket`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -169,13 +169,13 @@ const HelpSupport = () => {
               placeholder="Search for help articles..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#151b2d] border border-gray-800 focus:border-indigo-500 rounded-xl pl-11 pr-4 py-3.5 text-sm text-gray-200 outline-none transition-colors"
+              className="w-full bg-[#151b2d] border border-gray-800 focus:border-blue-500 rounded-xl pl-11 pr-4 py-3.5 text-sm text-gray-200 outline-none transition-colors"
             />
           </div>
         </div>
 
         <div className="bg-[#151b2d] border border-gray-800 p-5 rounded-xl flex items-center space-x-5 w-full xl:w-auto xl:min-w-[320px]">
-          <div className="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center flex-shrink-0">
+          <div className="w-12 h-12 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center flex-shrink-0">
             <BsChatDots className="text-xl" />
           </div>
           <div>
@@ -183,7 +183,7 @@ const HelpSupport = () => {
             <p className="text-xs text-gray-400 mb-3">Our support team is ready to assist you.</p>
             <button 
               onClick={() => setActiveModal('chat')}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors flex items-center space-x-2"
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors flex items-center space-x-2"
             >
               <span>Contact Support</span>
               <FiArrowRight />
@@ -215,14 +215,14 @@ const HelpSupport = () => {
                   className="bg-[#151b2d] border border-gray-800 p-5 rounded-xl hover:border-gray-600 transition-colors cursor-pointer group flex flex-col justify-between min-h-[140px]"
                 >
                   <div>
-                    <div className="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-4">
                       <Icon className="text-xl" />
                     </div>
                     <h3 className="font-semibold text-sm mb-1">{article.title}</h3>
                     <p className="text-xs text-gray-500">{article.desc}</p>
                   </div>
                   <div className="flex justify-end mt-4">
-                    <FiArrowRight className="text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <FiArrowRight className="text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                 </div>
               )
@@ -259,7 +259,7 @@ const HelpSupport = () => {
             )}
             
             {!searchQuery && (
-              <div className="p-4 flex justify-center border-t border-gray-800 mt-auto hover:bg-white/5 transition-colors cursor-pointer text-indigo-400 text-sm font-semibold space-x-2">
+              <div className="p-4 flex justify-center border-t border-gray-800 mt-auto hover:bg-white/5 transition-colors cursor-pointer text-blue-400 text-sm font-semibold space-x-2">
                 <span>View All Articles</span>
                 <FiArrowRight className="mt-0.5" />
               </div>
@@ -275,7 +275,7 @@ const HelpSupport = () => {
             {/* Live Chat */}
             <div onClick={() => setActiveModal('chat')} className="flex items-center justify-between p-4 border-b border-gray-800 hover:bg-white/5 cursor-pointer transition-colors">
               <div className="flex items-start space-x-4">
-                <div className="mt-1 text-indigo-400">
+                <div className="mt-1 text-blue-400">
                   <FiHeadphones className="text-xl" />
                 </div>
                 <div>
@@ -296,12 +296,12 @@ const HelpSupport = () => {
             {/* Email Support */}
             <a href="mailto:support@onlineide.com" className="flex items-center justify-between p-4 border-b border-gray-800 hover:bg-white/5 cursor-pointer transition-colors block">
               <div className="flex items-start space-x-4">
-                <div className="mt-1 text-indigo-400">
+                <div className="mt-1 text-blue-400">
                   <FiMail className="text-xl" />
                 </div>
                 <div>
                   <h4 className="font-semibold text-sm text-gray-200">Email Support</h4>
-                  <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">Send us an email and we'll<br/>get back to you<br/><span className="text-indigo-400">support@onlineide.com</span></p>
+                  <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">Send us an email and we'll<br/>get back to you<br/><span className="text-blue-400">support@onlineide.com</span></p>
                 </div>
               </div>
               <FiArrowRight className="text-gray-500" />
@@ -310,7 +310,7 @@ const HelpSupport = () => {
             {/* Report an Issue */}
             <div onClick={() => setActiveModal('issue')} className="flex items-center justify-between p-4 border-b border-gray-800 hover:bg-white/5 cursor-pointer transition-colors">
               <div className="flex items-start space-x-4">
-                <div className="mt-1 text-indigo-400">
+                <div className="mt-1 text-blue-400">
                   <FiAlertTriangle className="text-xl" />
                 </div>
                 <div>
@@ -324,7 +324,7 @@ const HelpSupport = () => {
             {/* Feature Request */}
             <div onClick={() => setActiveModal('feature')} className="flex items-center justify-between p-4 hover:bg-white/5 cursor-pointer transition-colors">
               <div className="flex items-start space-x-4">
-                <div className="mt-1 text-indigo-400">
+                <div className="mt-1 text-blue-400">
                   <BsLightbulb className="text-xl" />
                 </div>
                 <div>
@@ -392,7 +392,7 @@ const HelpSupport = () => {
             {/* Article Modal */}
             {activeModal === 'article' && selectedArticle && (
               <div className="p-6">
-                <p className="text-indigo-400 text-sm font-semibold mb-2">{selectedArticle.category}</p>
+                <p className="text-blue-400 text-sm font-semibold mb-2">{selectedArticle.category}</p>
                 <p className="text-gray-300 leading-relaxed text-sm">
                   {selectedArticle.content}
                 </p>
@@ -412,7 +412,7 @@ const HelpSupport = () => {
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
                   {chatMessages.map((msg, i) => (
                     <div key={i} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[80%] rounded-xl p-3 text-sm ${msg.sender === 'user' ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-[#151b2d] border border-gray-700 text-gray-200 rounded-bl-none'}`}>
+                      <div className={`max-w-[80%] rounded-xl p-3 text-sm ${msg.sender === 'user' ? 'bg-blue-600 text-white rounded-br-none' : 'bg-[#151b2d] border border-gray-700 text-gray-200 rounded-bl-none'}`}>
                         {msg.text}
                       </div>
                     </div>
@@ -424,9 +424,9 @@ const HelpSupport = () => {
                     value={chatInput}
                     onChange={e => setChatInput(e.target.value)}
                     placeholder="Type a message..." 
-                    className="flex-1 bg-[#0a0f1c] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                    className="flex-1 bg-[#0a0f1c] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500"
                   />
-                  <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-lg transition-colors flex items-center justify-center">
+                  <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white p-2 rounded-lg transition-colors flex items-center justify-center">
                     <FiSend />
                   </button>
                 </form>
@@ -438,20 +438,20 @@ const HelpSupport = () => {
               <form onSubmit={submitForm} className="p-6 space-y-4">
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">Title</label>
-                  <input required type="text" placeholder="Short description" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                  <input required type="text" placeholder="Short description" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">Details</label>
-                  <textarea required rows={4} placeholder="Please provide more details..." className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 resize-none"></textarea>
+                  <textarea required rows={4} placeholder="Please provide more details..." className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none"></textarea>
                 </div>
                 {activeModal === 'issue' && (
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">Steps to reproduce (optional)</label>
-                    <textarea rows={2} className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500 resize-none"></textarea>
+                    <textarea rows={2} className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500 resize-none"></textarea>
                   </div>
                 )}
                 <div className="pt-2 flex justify-end">
-                  <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-colors">
+                  <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-colors">
                     Submit
                   </button>
                 </div>

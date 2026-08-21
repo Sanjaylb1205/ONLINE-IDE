@@ -8,13 +8,13 @@ import {
 } from "react-icons/fi";
 import { BsStars, BsDiscord, BsSlack, BsGoogle, BsWindows } from "react-icons/bs";
 import { BiGlobe, BiCodeAlt, BiSave, BiPalette, BiFontFamily, BiFontSize, BiGridAlt, BiListUl, BiAlignLeft, BiTab, BiBracket, BiAlignRight, BiBot, BiKey, BiLockAlt, BiHistory } from "react-icons/bi";
-import { LOCAL_STORAGE_USERNAME_KEY, LOCAL_STORAGE_TOKEN_KEY } from "../utils/constants";
+import { LOCAL_STORAGE_USERNAME_KEY, LOCAL_STORAGE_TOKEN_KEY, BACKEND_API_URL } from "../utils/constants";
 
 // Helper Components
 const ToggleButton = ({ active, onClick }) => (
   <button 
     onClick={onClick}
-    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-300 ${active ? 'bg-indigo-500' : 'bg-gray-600'}`}
+    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-300 ${active ? 'bg-blue-500' : 'bg-gray-600'}`}
   >
     <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-300 ${active ? 'translate-x-6' : 'translate-x-0'}`}></div>
   </button>
@@ -57,7 +57,7 @@ const SelectRow = ({ title, description, icon, value, options, onChange, isLast 
       <select 
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 appearance-none"
+        className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-blue-500 appearance-none"
       >
         {options.map(opt => <option key={opt.value || opt} value={opt.value || opt}>{opt.label || opt}</option>)}
       </select>
@@ -72,7 +72,7 @@ const InputRow = ({ title, description, icon, type = "text", value, onChange, pl
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-[200px] bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500"
+      className="w-[200px] bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-blue-500"
     />
   </RowWrapper>
 );
@@ -169,7 +169,7 @@ const Settings = () => {
           throw new Error('Passwords do not match');
         }
 
-        const res = await fetch('http://localhost:5000/api/user/password', {
+        const res = await fetch(`${BACKEND_API_URL}/api/user/password`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -181,7 +181,7 @@ const Settings = () => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.msg || 'Failed to update password');
       } else if (modalName === 'delete') {
-        const res = await fetch('http://localhost:5000/api/user/delete', {
+        const res = await fetch(`${BACKEND_API_URL}/api/user/delete`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`
@@ -232,7 +232,7 @@ const Settings = () => {
     return (
       <div className={`min-h-screen ${isDarkMode ? 'bg-[#0a0f1c] text-white' : 'bg-gray-50 text-gray-900'} p-8 flex justify-center items-center`}>
         <div className="flex flex-col items-center">
-            <FiRefreshCw className="w-8 h-8 text-indigo-500 animate-spin mb-4" />
+            <FiRefreshCw className="w-8 h-8 text-blue-500 animate-spin mb-4" />
             <span className="text-gray-400">Loading settings...</span>
         </div>
       </div>
@@ -264,7 +264,7 @@ const Settings = () => {
                 onClick={() => setActiveTab(tab.name)}
                 className={`w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg transition-colors text-sm ${
                   activeTab === tab.name 
-                    ? "bg-indigo-600/20 text-indigo-400" 
+                    ? "bg-blue-600/20 text-blue-400" 
                     : "text-gray-400 hover:bg-white/5 hover:text-gray-200"
                 }`}
               >
@@ -321,7 +321,7 @@ const Settings = () => {
                 <RowWrapper title="Theme" description="Choose your preferred theme" icon={BiPalette}>
                   <div className="flex p-0.5 bg-[#151b2d] border border-gray-700 rounded-lg">
                     {["Light", "Dark", "System"].map((mode) => (
-                      <button key={mode} onClick={() => updateSetting("theme", mode)} className={`px-4 py-1 text-sm rounded-md transition-colors ${settings.theme === mode ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-gray-200"}`}>
+                      <button key={mode} onClick={() => updateSetting("theme", mode)} className={`px-4 py-1 text-sm rounded-md transition-colors ${settings.theme === mode ? "bg-blue-600 text-white" : "text-gray-400 hover:text-gray-200"}`}>
                         {mode}
                       </button>
                     ))}
@@ -376,7 +376,7 @@ const Settings = () => {
           {activeTab === "Account" && (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="border border-gray-800 rounded-xl overflow-hidden bg-[#0d1326] p-6 flex items-center space-x-6">
-                <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white text-3xl font-bold shadow-lg overflow-hidden">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-500 to-blue-500 flex items-center justify-center text-white text-3xl font-bold shadow-lg overflow-hidden">
                   {settings.profilePicture ? (
                     <img src={settings.profilePicture} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
@@ -386,7 +386,7 @@ const Settings = () => {
                 <div>
                   <h3 className="text-xl font-bold text-white mb-1">{settings.username}</h3>
                   <p className="text-gray-400 text-sm mb-2">{settings.email}</p>
-                  <span className="px-3 py-1 bg-purple-500/20 text-purple-400 rounded-full text-xs font-semibold border border-purple-500/30">
+                  <span className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-full text-xs font-semibold border border-blue-500/30">
                     Pro Plan
                   </span>
                 </div>
@@ -559,12 +559,12 @@ const Settings = () => {
               <Section title="Storage Overview">
                 <div className="p-4 border-b border-gray-800">
                   <div className="flex items-center space-x-4 mb-2">
-                    <FiHardDrive className="text-xl text-indigo-400" />
+                    <FiHardDrive className="text-xl text-blue-400" />
                     <div className="font-medium">Storage Used</div>
                   </div>
                   <div className="text-xs text-gray-400 mb-3 ml-9">45MB / 1GB (4.5%)</div>
                   <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden ml-9 max-w-[90%]">
-                    <div className="h-full bg-indigo-500 w-[4.5%]"></div>
+                    <div className="h-full bg-blue-500 w-[4.5%]"></div>
                   </div>
                 </div>
                 <ActionRow icon={FiAlertCircle} title="Clear Cache" description="Free up local storage space" buttonText="Clear Cache" onClick={() => openConfirmModal("Clear Cache", "This will remove temporary files and might slow down your next load.", "clearCache", true, "alert")} />
@@ -630,7 +630,7 @@ const Settings = () => {
             {activeModal === 'genericConfirm' && (
               <div className="p-6">
                 <div className="flex items-start space-x-4 mb-6">
-                  <div className={`p-3 rounded-full flex-shrink-0 ${genericModalData.isDanger ? 'bg-red-500/10 text-red-500' : 'bg-indigo-500/10 text-indigo-500'}`}>
+                  <div className={`p-3 rounded-full flex-shrink-0 ${genericModalData.isDanger ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'}`}>
                     <FiAlertCircle className="w-6 h-6" />
                   </div>
                   <div>
@@ -639,7 +639,7 @@ const Settings = () => {
                 </div>
                 <div className="flex justify-end space-x-3">
                   <button onClick={() => setActiveModal(null)} className="px-4 py-2 rounded-lg text-sm bg-gray-800 hover:bg-gray-700 text-white transition-colors">Cancel</button>
-                  <button onClick={confirmAction} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${genericModalData.isDanger ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}`}>
+                  <button onClick={confirmAction} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${genericModalData.isDanger ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}>
                     {genericModalData.actionName || "Confirm"}
                   </button>
                 </div>
@@ -663,7 +663,7 @@ const Settings = () => {
                 <p className="text-sm text-gray-400 mb-6">You will be redirected to the provider to authorize access to your account.</p>
                 <div className="flex justify-end space-x-3">
                   <button type="button" onClick={() => setActiveModal(null)} className="px-4 py-2 rounded-lg text-sm bg-[#151b2d] hover:bg-gray-800 text-white transition-colors">Cancel</button>
-                  <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-2">
+                  <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-2">
                     <span>Continue</span>
                     <FiLink />
                   </button>
@@ -676,18 +676,18 @@ const Settings = () => {
               <form onSubmit={(e) => submitModal(e, 'password')} className="p-6 space-y-4">
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">Current Password</label>
-                  <input required type="password" placeholder="••••••••" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                  <input required type="password" placeholder="••••••••" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">New Password</label>
-                  <input required type="password" placeholder="••••••••" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                  <input required type="password" placeholder="••••••••" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">Confirm New Password</label>
-                  <input required type="password" placeholder="••••••••" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                  <input required type="password" placeholder="••••••••" className="w-full bg-[#151b2d] border border-gray-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
                 <div className="pt-2 flex justify-end">
-                  <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-colors">
+                  <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition-colors">
                     Update Password
                   </button>
                 </div>
@@ -719,7 +719,7 @@ const Settings = () => {
               <div className="p-0 max-h-[400px] overflow-y-auto custom-scrollbar">
                 <div className="p-4 border-b border-gray-800 flex justify-between items-center bg-[#151b2d]/50">
                   <div className="flex items-center space-x-3">
-                    <FiMonitor className="text-indigo-400 text-xl" />
+                    <FiMonitor className="text-blue-400 text-xl" />
                     <div>
                       <div className="font-semibold text-sm">Windows 11 • Edge Browser</div>
                       <div className="text-xs text-gray-500">Current Session • Bengaluru, India</div>
@@ -766,10 +766,10 @@ const Settings = () => {
                   <div className="text-xs text-gray-500 mb-2">Created: Oct 1, 2026 • Last used: Today</div>
                   <div className="flex items-center space-x-2">
                     <input readOnly value="sk_live_1234567890abcdef1234567890abcdef" className="flex-1 bg-[#0a0f1c] border border-gray-800 rounded px-2 py-1 text-xs font-mono text-gray-400 outline-none" />
-                    <button className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs transition-colors">Copy</button>
+                    <button className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs transition-colors">Copy</button>
                   </div>
                 </div>
-                <button className="w-full py-2 border border-dashed border-gray-600 hover:border-indigo-500 rounded-lg text-sm text-gray-400 hover:text-indigo-400 transition-colors flex items-center justify-center space-x-2">
+                <button className="w-full py-2 border border-dashed border-gray-600 hover:border-blue-500 rounded-lg text-sm text-gray-400 hover:text-blue-400 transition-colors flex items-center justify-center space-x-2">
                   <span>+</span>
                   <span>Generate New Key</span>
                 </button>

@@ -97,7 +97,8 @@ const logger = pino({
 });
 
 app.use(pinoHttp({
-	logger
+	logger,
+	autoLogging: false // Disabling to prevent terminal spam that looks like crashes
 }));
 
 app.use(
@@ -1340,7 +1341,7 @@ app.post('/api/verify-password', rateLimit, verifyRecaptcha, async (req, res) =>
 	}
 });
 
-app.post('/api/runCode/count', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/runCode/count', rateLimit, async (req, res) => {
 	const token = req.headers['authorization']?.split(' ')[1];
 	if (!token) return res.status(403).json({
 		msg: 'No token provided'
@@ -1387,7 +1388,7 @@ app.post('/api/runCode/count', rateLimit, verifyRecaptcha, async (req, res) => {
 	}
 });
 
-app.post('/api/generateCode/count', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/generateCode/count', rateLimit, async (req, res) => {
 	const token = req.headers['authorization']?.split(' ')[1];
 
 	if (!token) {
@@ -1442,7 +1443,7 @@ app.post('/api/generateCode/count', rateLimit, verifyRecaptcha, async (req, res)
 	}
 });
 
-app.post('/api/refactorCode/count', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/refactorCode/count', rateLimit, async (req, res) => {
 	const token = req.headers['authorization']?.split(' ')[1];
 
 	if (!token) {
@@ -1497,7 +1498,7 @@ app.post('/api/refactorCode/count', rateLimit, verifyRecaptcha, async (req, res)
 	}
 });
 
-app.post('/api/sharedLink/count', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/sharedLink/count', rateLimit, async (req, res) => {
 	const token = req.headers['authorization']?.split(' ')[1];
 
 	if (!token) {
@@ -1722,4 +1723,19 @@ const server = http.createServer(app);
 const setupWebSocketServer = require('./websocket');
 setupWebSocketServer(server);
 
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const { startMongoDBIfNeeded } = require('./utils/mongoServer');
+const { startMysqlIfNeeded } = require('./utils/mysqlServer');
+
+server.listen(PORT, async () => {
+	console.log(`Server running on port ${PORT}`);
+	try {
+		await startMongoDBIfNeeded();
+	} catch (err) {
+		console.error('Error starting MongoDB automatically:', err);
+	}
+	try {
+		await startMysqlIfNeeded();
+	} catch (err) {
+		console.error('Error starting MySQL automatically:', err);
+	}
+});

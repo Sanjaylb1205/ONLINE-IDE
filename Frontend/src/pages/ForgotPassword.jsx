@@ -288,7 +288,7 @@ const ForgotPassword = () => {
         {!emailVerified && (
           <form onSubmit={handleSubmitEmail} className="space-y-5">
             <div className="relative flex items-center">
-              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
                 <HiOutlineMail />
               </div>
               <input
@@ -299,7 +299,7 @@ const ForgotPassword = () => {
                 onChange={handleInputChange}
                 required
                 disabled={loading}
-                className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+                className="w-full pl-12 pr-4 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
             </div>
 
@@ -346,10 +346,10 @@ const ForgotPassword = () => {
 
         {emailVerified && !otpVerified && (
           <form onSubmit={handleSubmitOtp} className="space-y-5">
-            <div className="bg-purple-50 border border-purple-200/80 rounded-2xl p-4 flex gap-3 items-start">
-              <AiOutlineExclamationCircle className="text-purple-600 text-xl flex-shrink-0 mt-0.5" />
+            <div className="bg-blue-50 border border-blue-200/80 rounded-2xl p-4 flex gap-3 items-start">
+              <AiOutlineExclamationCircle className="text-blue-600 text-xl flex-shrink-0 mt-0.5" />
               <p className="text-sm text-slate-700 leading-relaxed">
-                Check your email <span className="font-bold text-purple-600">{maskEmail(email)}</span> for the OTP. Check spam folder if needed.
+                Check your email <span className="font-bold text-blue-600">{maskEmail(email)}</span> for the OTP. Check spam folder if needed.
               </p>
             </div>
 
@@ -389,7 +389,7 @@ const ForgotPassword = () => {
                 type="button"
                 onClick={handleResendOtp}
                 disabled={resendOtpLoading || !canResendOtp}
-                className={`text-[14px] font-medium ${canResendOtp ? "text-purple-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
+                className={`text-[14px] font-medium ${canResendOtp ? "text-blue-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
               >
                 {resendOtpLoading
                   ? "Resending OTP..."
@@ -404,7 +404,7 @@ const ForgotPassword = () => {
         {otpVerified && (
           <form onSubmit={handleSubmitNewPassword} className="space-y-5">
             <div className="relative flex items-center">
-              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
                 <HiOutlineLockClosed />
               </div>
               <input
@@ -415,7 +415,7 @@ const ForgotPassword = () => {
                 onChange={handleInputChange}
                 required
                 disabled={loading}
-                className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+                className="w-full pl-12 pr-12 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
               <button
                 type="button"
@@ -427,7 +427,7 @@ const ForgotPassword = () => {
             </div>
 
             <div className="relative flex items-center">
-              <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+              <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
                 <HiOutlineLockClosed />
               </div>
               <input
@@ -438,7 +438,7 @@ const ForgotPassword = () => {
                 onChange={handleInputChange}
                 required
                 disabled={loading}
-                className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+                className="w-full pl-12 pr-12 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
               />
               <button
                 type="button"
@@ -485,7 +485,7 @@ const ForgotPassword = () => {
             Remember your password?{" "}
             <button
               onClick={() => navigate("/login")}
-              className="text-purple-600 font-medium cursor-pointer hover:underline ml-1"
+              className="text-blue-600 font-medium cursor-pointer hover:underline ml-1"
             >
               Sign in
             </button>

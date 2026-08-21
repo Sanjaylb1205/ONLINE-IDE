@@ -14,14 +14,14 @@ const getLanguageIcon = (language) => {
   switch(language?.toLowerCase()) {
     case 'python': return <BsFiletypePy className="text-green-500" />;
     case 'javascript': return <BsFiletypeJs className="text-yellow-400" />;
-    case 'html': return <BsFiletypeHtml className="text-orange-500" />;
+    case 'html': return <BsFiletypeHtml className="text-blue-500" />;
     case 'css': return <BsFiletypeCss className="text-blue-500" />;
     case 'cpp': return <SiCplusplus className="text-blue-500" />;
     case 'c': return <SiC className="text-blue-400" />;
-    case 'java': return <FaJava className="text-orange-600" />;
-    case 'rust': return <SiRust className="text-orange-500" />;
+    case 'java': return <FaJava className="text-blue-600" />;
+    case 'rust': return <SiRust className="text-blue-500" />;
     case 'go': return <SiGo className="text-cyan-400" />;
-    case 'swift': return <SiSwift className="text-orange-500" />;
+    case 'swift': return <SiSwift className="text-blue-500" />;
     case 'ruby': return <SiRuby className="text-red-500" />;
     case 'typescript': return <SiTypescript className="text-blue-500" />;
     default: return <FiFile className="text-gray-400" />;
@@ -272,7 +272,7 @@ const Files = () => {
               placeholder="Search files..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-800 dark:text-white shadow-sm"
+              className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-800 dark:text-white shadow-sm"
             />
           </div>
           <button onClick={handleCreateFolder} className="p-2.5 bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 rounded-xl transition-colors shadow-sm" title="New Folder">
@@ -285,7 +285,7 @@ const Files = () => {
         </div>
       </div>
 
-      <div className="mb-6 mx-4 p-4 bg-white/60 dark:bg-[#1a1f33]/60 backdrop-blur-md rounded-2xl border border-gray-200 dark:border-white/5 flex items-center justify-between shadow-sm">
+      <div className="mb-6 mx-4 p-4 bg-white/60 dark:bg-[#001124]/60 backdrop-blur-md rounded-2xl border border-gray-200 dark:border-white/5 flex items-center justify-between shadow-sm">
         <div className="flex items-center space-x-4">
           <div className="p-3 bg-blue-100 dark:bg-blue-500/20 text-blue-500 rounded-xl">
             <FiUploadCloud className="text-xl" />
@@ -301,7 +301,7 @@ const Files = () => {
         </div>
       </div>
 
-      <div className="bg-white/60 dark:bg-[#1a1f33]/60 backdrop-blur-md rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm overflow-hidden mx-4 pb-12">
+      <div className="bg-white/60 dark:bg-[#001124]/60 backdrop-blur-md rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm overflow-hidden mx-4 pb-12">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-h-[300px]">
             <thead>
@@ -349,7 +349,7 @@ const Files = () => {
                           <FiMoreVertical />
                         </button>
                         {activeMenu === `folder-${folder._id}` && (
-                          <div className="absolute right-8 top-10 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/10 rounded-lg shadow-lg z-50 overflow-hidden w-32 py-1">
+                          <div className="absolute right-8 top-10 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-lg shadow-lg z-50 overflow-hidden w-32 py-1">
                             <button onClick={(e) => { e.stopPropagation(); handleRename(folder._id, true, folder.name); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 flex items-center"><FiEdit2 className="mr-2"/> Rename</button>
                             <button onClick={(e) => { e.stopPropagation(); handleDelete(folder._id, true); }} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center"><FiTrash2 className="mr-2"/> Delete</button>
                           </div>
@@ -376,7 +376,7 @@ const Files = () => {
                           <FiMoreVertical />
                         </button>
                         {activeMenu === `file-${file._id}` && (
-                          <div className="absolute right-8 top-10 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/10 rounded-lg shadow-lg z-50 overflow-hidden w-32 py-1">
+                          <div className="absolute right-8 top-10 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-lg shadow-lg z-50 overflow-hidden w-32 py-1">
                             <button onClick={(e) => { e.stopPropagation(); handleRename(file._id, false, file.title); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 flex items-center"><FiEdit2 className="mr-2"/> Rename</button>
                             <button onClick={(e) => { e.stopPropagation(); handleDelete(file._id, false); }} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center"><FiTrash2 className="mr-2"/> Delete</button>
                           </div>

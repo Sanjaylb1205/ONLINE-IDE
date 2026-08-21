@@ -147,6 +147,11 @@ router.post('/stream', verifyAuth, async (req, res) => {
       }
     }
 
+    // Gemini strictly requires the first message to be from the user
+    if (contents.length > 0 && contents[0].role === 'model') {
+      contents.shift();
+    }
+
     // Setup streaming headers
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Transfer-Encoding', 'chunked');
@@ -161,10 +166,10 @@ router.post('/stream', verifyAuth, async (req, res) => {
       const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
       
       const stream = await ai.models.generateContentStream({
-        model: 'gemini-flash-latest',
+        model: 'gemini-3.5-flash',
         contents: contents,
         config: {
-          systemInstruction: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate and helpful. Clearly explain answers. Format technical answers properly. Put code inside fenced code blocks. Maintain conversation context.",
+          systemInstruction: "You are an intelligent personal AI coding assistant embedded within an online IDE. Be accurate and helpful. Clearly explain answers. Format technical answers properly. Put code inside fenced code blocks. Maintain conversation context. When writing Objective-C code, DO NOT use Grand Central Dispatch (GCD, e.g., dispatch_queue_t or dispatch_sync). Use standard GNUStep-compatible thread safety like NSLock, NSThread, or @synchronized instead.",
         }
       });
   
@@ -252,7 +257,7 @@ router.post('/quick-action', verifyAuth, async (req, res) => {
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Transfer-Encoding', 'chunked');
 
-    const systemInstruction = "You are a strict, deterministic personal AI coding assistant embedded within an online IDE. Be accurate, concise, and helpful. When performing actions that modify code (Fix, Optimize, Refactor, Generate Tests), you MUST output the resulting code inside exactly ONE markdown code block. Do not hallucinate external context. Provide only the necessary explanation followed by the code block.";
+    const systemInstruction = "You are a strict, deterministic personal AI coding assistant embedded within an online IDE. Be accurate, concise, and helpful. When performing actions that modify code (Fix, Optimize, Refactor, Generate Tests), you MUST output the resulting code inside exactly ONE markdown code block. Do not hallucinate external context. Provide only the necessary explanation followed by the code block. When writing Objective-C code, DO NOT use Grand Central Dispatch (GCD, e.g., dispatch_queue_t). Use standard GNUStep-compatible thread safety like NSLock, NSThread, or @synchronized instead.";
     
     let prompt = `Action requested: ${action}\nLanguage: ${language}\n\n`;
     if (code) prompt += `Code:\n\`\`\`${language}\n${code}\n\`\`\`\n\n`;
@@ -270,7 +275,7 @@ router.post('/quick-action', verifyAuth, async (req, res) => {
       const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
       
       const stream = await ai.models.generateContentStream({
-        model: 'gemini-flash-latest',
+        model: 'gemini-3.5-flash',
         contents: prompt,
         config: {
           systemInstruction,

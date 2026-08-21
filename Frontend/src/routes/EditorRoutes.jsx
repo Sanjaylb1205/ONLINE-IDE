@@ -272,8 +272,8 @@ const EditorRoutes = ({ isDarkMode }) => (
       <Route path="/" element={<LazyRoute element={<NavigationLinks />} />} />
       <Route path="/my-codes" element={<LazyRoute element={<MyCodes />} />} />
       <Route path="/files" element={<LazyRoute element={<Files />} />} />
-      <Route path="/settings" element={<LazyRoute element={<Settings />} />} />
-      <Route path="/help" element={<LazyRoute element={<HelpSupport />} />} />
+      <Route path="/settings" element={<LazyRoute element={<ProtectedRoute element={<Settings />} />} />} />
+      <Route path="/help" element={<LazyRoute element={<ProtectedRoute element={<HelpSupport />} />} />} />
       <Route
         path="/:shareId"
         element={

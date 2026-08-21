@@ -203,10 +203,10 @@ const Header = ({ isDarkMode, toggleTheme }) => {
           {/* Theme Toggle Pill */}
           <button
             onClick={toggleTheme}
-            className="flex items-center space-x-2 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/5 rounded-full px-3 py-1.5 cursor-pointer hover:bg-gray-100 dark:hover:bg-white/5 transition-colors shadow-sm"
+            className="flex items-center space-x-2 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/5 rounded-full px-3 py-1.5 cursor-pointer hover:bg-gray-100 dark:hover:bg-white/5 transition-colors shadow-sm"
           >
             <RxSun className={`text-sm ${!isDarkMode ? 'text-gray-900' : 'text-gray-500'}`} />
-            <div className={`w-2 h-2 rounded-full ${isDarkMode ? 'bg-indigo-400' : 'bg-gray-900'}`}></div>
+            <div className={`w-2 h-2 rounded-full ${isDarkMode ? 'bg-blue-400' : 'bg-gray-900'}`}></div>
             <RxMoon className={`text-sm ${isDarkMode ? 'text-white' : 'text-gray-500'}`} />
           </button>
 
@@ -214,7 +214,7 @@ const Header = ({ isDarkMode, toggleTheme }) => {
           <div className="relative">
             <button 
               onClick={() => setIsNotifOpen(!isNotifOpen)}
-              className="relative p-2 rounded-full bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/5 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors shadow-sm text-gray-600 dark:text-gray-400">
+              className="relative p-2 rounded-full bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/5 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors shadow-sm text-gray-600 dark:text-gray-400">
               <svg stroke="currentColor" fill="none" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" height="1.2em" width="1.2em" xmlns="http://www.w3.org/2000/svg"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
               {notifications.some(n => !n.read) && (
                 <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 border-2 border-white dark:border-[#1a1f33] rounded-full"></span>
@@ -240,7 +240,7 @@ const Header = ({ isDarkMode, toggleTheme }) => {
           </div>
 
           {/* User Auth Pill */}
-          <div className="hidden md:flex items-center space-x-3 bg-white dark:bg-[#1a1f33] rounded-full px-1 py-1 pr-4 border border-gray-200 dark:border-white/5 shadow-sm">
+          <div className="hidden md:flex items-center space-x-3 bg-white dark:bg-[#001124] rounded-full px-1 py-1 pr-4 border border-gray-200 dark:border-white/5 shadow-sm">
             {isLoggedIn ? (
               <>
                 <Link
@@ -248,10 +248,10 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                   className="flex items-center space-x-2"
                   title={username.trim()}
                 >
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-sm">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-blue-500 flex items-center justify-center text-white font-bold text-sm">
                     {username ? username.charAt(0).toUpperCase() : 'G'}
                   </div>
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-indigo-500 transition-colors">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-blue-500 transition-colors">
                     {formatUsername(username)}
                   </span>
                 </Link>
@@ -268,14 +268,14 @@ const Header = ({ isDarkMode, toggleTheme }) => {
               <div className="pl-3 flex items-center space-x-2">
                 <Link
                   to={`${baseUrl}/login`}
-                  className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-indigo-500 transition-colors"
+                  className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-blue-500 transition-colors"
                 >
                   Login
                 </Link>
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <Link
                   to={`${baseUrl}/register`}
-                  className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-indigo-500 transition-colors"
+                  className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-blue-500 transition-colors"
                 >
                   Register
                 </Link>
@@ -304,42 +304,42 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                 <>
                   <Link
                     to="/"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Home
                   </Link>
                   <Link
                     to="/my-codes"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     My Codes
                   </Link>
                   <Link
                     to="/files"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Files
                   </Link>
                   <Link
                     to="/ai-assistant"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     AI Assistant
                   </Link>
                   <Link
                     to="/settings"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Settings
                   </Link>
                   <Link
                     to="/help"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Help & Support
@@ -347,7 +347,7 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                   <hr className="border-white/10" />
                   <Link
                     to={`${baseUrl}/account/${username}`}
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     {formatUsername(username)}'s Account
@@ -358,7 +358,7 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                       handleLogout();
                       setIsDropdownOpen(false);
                     }}
-                    className="block text-lg text-center text-white hover:text-indigo-300 w-full"
+                    className="block text-lg text-center text-white hover:text-blue-300 w-full"
                     disabled={isLoading}
                   >
                     Logout
@@ -368,42 +368,42 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                 <>
                   <Link
                     to="/"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Home
                   </Link>
                   <Link
                     to="/my-codes"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     My Codes
                   </Link>
                   <Link
                     to="/files"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Files
                   </Link>
                   <Link
                     to="/ai-assistant"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     AI Assistant
                   </Link>
                   <Link
                     to="/settings"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Settings
                   </Link>
                   <Link
                     to="/help"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Help & Support
@@ -411,14 +411,14 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                   <hr className="border-white/10" />
                   <Link
                     to="/login"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Login
                   </Link>
                   <Link
                     to="/register"
-                    className="block text-lg text-center text-white hover:text-indigo-300"
+                    className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >
                     Register

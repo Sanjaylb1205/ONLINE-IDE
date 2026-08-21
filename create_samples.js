@@ -16,7 +16,7 @@ const samples = {
     'matlab.m': 'disp("Hello, World!")\n',
     'mql.js': 'print("Hello, World!")\n',
     'mysql.sql': 'SELECT "Hello, World!";\n',
-    'objective-c.m': '#import <Foundation/Foundation.h>\n\nint main(int argc, const char * argv[]) {\n    @autoreleasepool {\n        NSLog(@"Hello, World!");\n    }\n    return 0;\n}\n',
+    'objective-c.m': '#include <objc/Object.h>\n#include <stdio.h>\n\nint main() {\n    printf("Hello, World!\\n");\n    return 0;\n}\n',
     'php.php': '<?php\n  echo "Hello, World!";\n?>\n',
     'postgresql.sql': 'SELECT \'Hello, World!\';\n',
     'prolog.pl': 'main :- write(\'Hello, World!\'), nl, halt.\n',

@@ -4,10 +4,16 @@ const os = require('os');
 const { spawn, execSync } = require('child_process');
 const crypto = require('crypto');
 
+// Suppress the specific Node 21+ DEP0190 shell execution warning to keep terminal clean
+process.on('warning', (warning) => {
+    if (warning.name === 'DeprecationWarning' && warning.code === 'DEP0190') return;
+    console.warn(warning);
+});
+
 // Configuration
 const EXECUTIONS_DIR = path.join(os.tmpdir(), 'online-ide-executions');
-const TIMEOUT_MS = 60000; // 60 seconds
-const MAX_OUTPUT_SIZE = 1024 * 1024; // 1MB
+const TIMEOUT_MS = 120000; // 120 seconds
+const MAX_OUTPUT_SIZE = 5 * 1024 * 1024; // 5MB
 
 // Ensure base executions dir exists
 if (!fs.existsSync(EXECUTIONS_DIR)) {
@@ -27,34 +33,34 @@ const LANGUAGES = {
         run: ['node', ['main.js']]
     },
     'java': {
-        filename: 'Main.java',
-        compile: ['javac', ['Main.java']],
-        run: ['java', ['Main']]
+        filename: 'main.java',
+        compile: null,
+        run: ['java', ['main.java']]
     },
     'c': {
         filename: 'main.c',
-        compile: ['gcc', ['-O3', 'main.c', '-o', `main${exeExt}`]],
+        compile: ['gcc', ['main.c', '-o', `main${exeExt}`]],
         run: [`./main${exeExt}`, []]
     },
     'cpp': {
         filename: 'main.cpp',
-        compile: ['g++', ['-O3', 'main.cpp', '-o', `main${exeExt}`]],
+        compile: ['g++', ['main.cpp', '-o', `main${exeExt}`]],
         run: [`./main${exeExt}`, []]
     },
     'rust': {
         filename: 'main.rs',
-        compile: ['rustc', isWin ? ['--target', 'x86_64-pc-windows-gnu', 'main.rs', '-o', `main${exeExt}`] : ['main.rs', '-o', `main${exeExt}`]],
+        compile: ['rustc', ['main.rs', '-o', `main${exeExt}`]],
         run: [`./main${exeExt}`, []]
     },
     'go': {
         filename: 'main.go',
-        compile: ['go', ['build', '-o', `main${exeExt}`, 'main.go']],
-        run: [`./main${exeExt}`, []]
+        compile: null,
+        run: ['go', ['run', 'main.go']]
     },
     'csharp': {
         filename: 'Program.cs',
-        compile: ['dotnet', ['build', '-c', 'Release', '-nologo']],
-        run: ['dotnet', [isWin ? 'bin\\Release\\net8.0\\main.dll' : 'bin/Release/net8.0/main.dll']]
+        compile: null,
+        run: ['dotnet', ['run', '-nologo']]
     },
     'ruby': {
         filename: 'main.rb',
@@ -91,11 +97,11 @@ const LANGUAGES = {
     },
     'scala': {
         filename: 'main.scala',
-        run: [isWin ? path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Scala3', 'scala3-3.4.2', 'bin', 'scala.bat') : 'scala', ['main.scala']]
+        run: [isWin ? 'scala.cmd' : 'scala', ['main.scala']]
     },
     'julia': {
         filename: 'main.jl',
-        run: [isWin ? path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Julia-1.12.6', 'bin', 'julia.exe') : 'julia', ['main.jl']]
+        run: [isWin ? 'julia.exe' : 'julia', ['main.jl']]
     },
     'sql': {
         filename: 'query.sql',
@@ -123,12 +129,12 @@ const LANGUAGES = {
     },
     'fsharp': {
         filename: 'main.fs',
-        compile: ['dotnet', ['build', '-c', 'Release', '-nologo']],
-        run: ['dotnet', [isWin ? 'bin\\Release\\net8.0\\main.dll' : 'bin/Release/net8.0/main.dll']]
+        compile: null,
+        run: ['dotnet', ['run', '-nologo']]
     },
     'fortran': {
         filename: 'main.f90',
-        compile: ['gfortran', ['-O3', 'main.f90', '-o', `main${exeExt}`]],
+        compile: ['gfortran', ['main.f90', '-o', `main${exeExt}`]],
         run: [`./main${exeExt}`, []]
     },
     'groovy': {
@@ -149,7 +155,7 @@ const LANGUAGES = {
     },
     'matlab': {
         filename: 'main.m',
-        run: ['octave', ['--no-gui', '--silent', 'main.m']]
+        run: ['octave-cli', ['--silent', 'main.m']]
     },
     'mql': {
         filename: 'main.js',
@@ -157,11 +163,29 @@ const LANGUAGES = {
     },
     'mysql': {
         filename: 'query.sql',
-        run: ['mysql', ['-u', 'root', '-e', 'source query.sql']]
+        run: [isWin ? 'cmd.exe' : 'sh', isWin ? ['/c', 'mysql -h 127.0.0.1 -u root < query.sql'] : ['-c', 'mysql -h 127.0.0.1 -u root < query.sql']]
     },
     'objective-c': {
         filename: 'main.m',
-        compile: ['gcc', ['-framework', 'Foundation', 'main.m', '-o', `main${exeExt}`]],
+        compile: [
+            isWin ? 'clang' : 'clang',
+            isWin ? [
+                '-o', `main${exeExt}`,
+                'main.m',
+                `-I${path.join(os.homedir(), 'scoop', 'apps', 'msys2', 'current', 'mingw64', 'include', 'GNUstep')}`,
+                '-fobjc-runtime=gnustep-2.0',
+                '-fblocks',
+                '-fconstant-string-class=NSConstantString',
+                '-D_NATIVE_OBJC_EXCEPTIONS',
+                `-L${path.join(os.homedir(), 'scoop', 'apps', 'msys2', 'current', 'mingw64', 'lib')}`,
+                '-lobjc',
+                '-lgnustep-base',
+                '-ldispatch',
+                '-lBlocksRuntime'
+            ] : [
+                '-framework', 'Foundation', 'main.m', '-o', `main${exeExt}`
+            ]
+        ],
         run: [`./main${exeExt}`, []]
     },
     'php': {
@@ -183,6 +207,11 @@ const LANGUAGES = {
     'r': {
         filename: 'main.R',
         run: ['Rscript', ['main.R']]
+    },
+    'swift': {
+        filename: 'main.swift',
+        compile: ['swiftc', ['main.swift']],
+        run: [`./main${exeExt}`, []]
     },
     'vbnet': {
         filename: 'main.vb',
@@ -216,6 +245,69 @@ class ExecutionManager {
                 ws.send(JSON.stringify({ type: 'exit', code: 1 }));
                 return;
             }
+            
+            let runConfig = { ...config };
+
+            // Swift Cloud Fallback: if swiftc is not installed locally, use Judge0 directly
+            if (language === 'swift') {
+                let swiftcFound = false;
+                try {
+                    execSync('swiftc --version', { stdio: 'ignore', timeout: 5000 });
+                    swiftcFound = true;
+                } catch (e) {
+                    // swiftc not on PATH, check known locations
+                    const swiftLocations = [
+                        path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Swift'),
+                        path.join(os.homedir(), 'scoop', 'apps', 'swift', 'current'),
+                        path.join(os.homedir(), 'scoop', 'apps', 'swift', 'current', 'extract_folder', 'LocalApp', 'Programs', 'Swift')
+                    ];
+                    for (const base of swiftLocations) {
+                        const tcDir = path.join(base, 'Toolchains');
+                        if (fs.existsSync(tcDir)) {
+                            const items = fs.readdirSync(tcDir);
+                            let binPath = path.join(tcDir, 'usr', 'bin', 'swiftc.exe');
+                            if (!fs.existsSync(binPath) && items.length > 0) {
+                                binPath = path.join(tcDir, items[0], 'usr', 'bin', 'swiftc.exe');
+                            }
+                            if (fs.existsSync(binPath)) { swiftcFound = true; break; }
+                        }
+                    }
+                }
+
+                if (!swiftcFound) {
+                    ws.send(JSON.stringify({ type: 'stdout', data: '⚡ Running Swift via Cloud Execution...\n' }));
+                    try {
+                        const axios = require('axios');
+                        const JUDGE0_URL = "https://ce.judge0.com/submissions?base64_encoded=false&wait=true";
+                        const response = await axios.post(JUDGE0_URL, {
+                            language_id: 83,
+                            source_code: code,
+                            stdin: stdin || "",
+                            cpu_time_limit: 10.0,
+                            wall_time_limit: 15.0
+                        }, { headers: { "Content-Type": "application/json", "Accept": "application/json" }, timeout: 20000 });
+
+                        const result = response.data;
+                        if (result) {
+                            if (result.compile_output) ws.send(JSON.stringify({ type: 'stderr', data: result.compile_output }));
+                            if (result.stdout) ws.send(JSON.stringify({ type: 'stdout', data: result.stdout }));
+                            if (result.stderr) ws.send(JSON.stringify({ type: 'stderr', data: result.stderr }));
+                            const exitCode = (result.status && result.status.id === 3) ? 0 : 1;
+                            if (result.status && result.status.description && result.status.description !== "Accepted") {
+                                ws.send(JSON.stringify({ type: 'stderr', data: `[Status: ${result.status.description}]\n` }));
+                            }
+                            ws.send(JSON.stringify({ type: 'exit', code: exitCode }));
+                        } else {
+                            ws.send(JSON.stringify({ type: 'stderr', data: 'Cloud execution returned no result.\n' }));
+                            ws.send(JSON.stringify({ type: 'exit', code: 1 }));
+                        }
+                    } catch (cloudErr) {
+                        ws.send(JSON.stringify({ type: 'stderr', data: `Cloud execution error: ${cloudErr.message}\n` }));
+                        ws.send(JSON.stringify({ type: 'exit', code: 1 }));
+                    }
+                    return; // Skip all local execution
+                }
+            }
 
             // 1. Create Workspace
             fs.mkdirSync(workDir, { recursive: true });
@@ -233,13 +325,67 @@ class ExecutionManager {
             if (language === 'erlang') {
                 finalCode = finalCode.replace(/^\s*-module\s*\([\s\S]*?\)\s*\./m, '-module(main).');
             }
+            
+            // Fix Perl unbuffered output (autoflush)
+            if (language === 'perl') {
+                finalCode = `$|=1;\n` + finalCode;
+            }
+            
+            // Fix Ruby unbuffered output
+            if (language === 'ruby') {
+                finalCode = `$stdout.sync = true\n$stderr.sync = true\n` + finalCode;
+            }
+            
+            // Fix Java public class naming mismatch
+            if (language === 'java') {
+                let className = 'Main';
+                const publicClassMatch = finalCode.match(/public\s+(?:class|record|enum|interface)\s+([A-Za-z0-9_]+)/);
+                if (publicClassMatch) {
+                    className = publicClassMatch[1];
+                } else {
+                    // Fallback to finding class with main method
+                    const mainClassMatch = finalCode.match(/class\s+([A-Za-z0-9_]+)[\s\S]*?public\s+static\s+void\s+main/);
+                    if (mainClassMatch) {
+                        className = mainClassMatch[1];
+                    }
+                }
+                runConfig.filename = `${className}.java`;
+                runConfig.compile = ['javac', [`${className}.java`]];
+                runConfig.run = ['java', [className]];
+            }
+            
+            // Polyfill localStorage for JavaScript so frontend scripts don't crash and avoid Node 22 warning
+            if (language === 'javascript') {
+                finalCode = `Object.defineProperty(global, 'localStorage', {
+    value: {
+        _data: {},
+        setItem: function(id, val) { return this._data[id] = String(val); },
+        getItem: function(id) { return this._data.hasOwnProperty(id) ? this._data[id] : null; },
+        removeItem: function(id) { return delete this._data[id]; },
+        clear: function() { return this._data = {}; }
+    },
+    writable: true,
+    configurable: true
+});\n` + finalCode;
+            }
 
             // Force stdout to be unbuffered so prompts appear immediately over pipes
             if (language === 'c' || language === 'cpp') {
                 finalCode = `#include <stdio.h>\nvoid _force_unbuffered_stdout() __attribute__((constructor));\nvoid _force_unbuffered_stdout() { setvbuf(stdout, NULL, _IONBF, 0); }\n` + finalCode;
             }
+            if (language === 'lua') {
+                finalCode = `io.stdout:setvbuf("no")\nio.stderr:setvbuf("no")\n` + finalCode;
+            }
+            if (language === 'matlab') {
+                finalCode = `page_screen_output(0, 'local');\nmore off;\n` + finalCode;
+            }
+            if (language === 'mql') {
+                // 'use db' is a shell helper and invalid in mongosh scripts, replace with proper JS
+                finalCode = finalCode.replace(/^\s*use\s+([a-zA-Z0-9_-]+)\s*;?\s*$/gm, 'db = db.getSiblingDB("$1");');
+            }
 
-            const sourcePath = path.join(workDir, config.filename);
+
+            const sourcePath = path.join(workDir, runConfig.filename);
             fs.writeFileSync(sourcePath, finalCode);
             
             // Dummy SQL DB if SQL
@@ -258,20 +404,82 @@ class ExecutionManager {
             }
 
             // 3. Compile if necessary
-            if (config.compile) {
-                const [cmd, args] = config.compile;
+            if (runConfig.compile) {
+                const [cmd, args] = runConfig.compile;
                 try {
-                    await this.runProcess(id, cmd, args, workDir, null, ws, true);
+                    await this.runProcess(id, cmd, args, workDir, null, ws, true, language);
                 } catch (err) {
-                    ws.send(JSON.stringify({ type: 'exit', code: err.code || 1 }));
+                    if (language === 'swift' && err.message && err.message.includes('missing on the server')) {
+                        ws.send(JSON.stringify({ type: 'stdout', data: '\n[Local Swift compiler not found. Falling back to Cloud Execution...]\n' }));
+                        try {
+                            const axios = require('axios');
+                            const JUDGE0_API_URL = "https://ce.judge0.com/submissions?base64_encoded=false&wait=true";
+                            const response = await axios.post(JUDGE0_API_URL, {
+                                language_id: 83, // Swift
+                                source_code: finalCode,
+                                stdin: stdin || "",
+                                cpu_time_limit: 5.0,
+                                wall_time_limit: 10.0
+                            }, { headers: { "Content-Type": "application/json", "Accept": "application/json" }, timeout: 15000 });
+                            
+                            const runResult = response.data;
+                            if (runResult) {
+                                if (runResult.stdout) ws.send(JSON.stringify({ type: 'stdout', data: runResult.stdout }));
+                                if (runResult.stderr) ws.send(JSON.stringify({ type: 'stderr', data: runResult.stderr }));
+                                if (runResult.compile_output) ws.send(JSON.stringify({ type: 'stderr', data: runResult.compile_output }));
+                                if (runResult.status && runResult.status.description && runResult.status.description !== "Accepted") {
+                                    ws.send(JSON.stringify({ type: 'stderr', data: `\n[Status: ${runResult.status.description}]\n` }));
+                                }
+                                ws.send(JSON.stringify({ type: 'exit', code: runResult.status && runResult.status.id === 3 ? 0 : 1 }));
+                            } else {
+                                ws.send(JSON.stringify({ type: 'stderr', data: '\nCloud execution failed.\n' }));
+                                ws.send(JSON.stringify({ type: 'exit', code: 1 }));
+                            }
+                        } catch (cloudErr) {
+                            ws.send(JSON.stringify({ type: 'stderr', data: `\nCloud execution error: ${cloudErr.message}\n` }));
+                            ws.send(JSON.stringify({ type: 'exit', code: 1 }));
+                        }
+                    } else {
+                        ws.send(JSON.stringify({ type: 'exit', code: err.code || 1 }));
+                    }
                     this.cleanup(workDir);
                     return;
                 }
             }
 
             // 4. Run Code
-            const [runCmd, runArgs] = config.run;
-            const exitCode = await this.runProcess(id, runCmd, runArgs, workDir, stdin, ws, false);
+            let runCmd = runConfig.run[0];
+            let runArgs = [...runConfig.run[1]];
+
+            if (language === 'mql') {
+                const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017';
+                
+                // Add health check
+                const { checkMongoRunning } = require('./utils/mongoServer');
+                const port = mongoUri.match(/:(\d+)/)?.[1] || 27017;
+                const host = mongoUri.match(/mongodb:\/\/([^:]+)/)?.[1] || '127.0.0.1';
+                
+                const isMongoRunning = await checkMongoRunning(port, host);
+                if (!isMongoRunning) {
+                    ws.send(JSON.stringify({ type: 'stderr', data: 'MongoDB server is not running or cannot be reached.\n' }));
+                    ws.send(JSON.stringify({ type: 'exit', code: 1 }));
+                    this.cleanup(workDir);
+                    this.runningProcesses.delete(id);
+                    return;
+                }
+
+                // Remove '--nodb' and add connection string
+                runArgs = runArgs.filter(arg => arg !== '--nodb');
+                // Remove main.js from args so mongosh runs in interactive mode reading from stdin
+                runArgs = runArgs.filter(arg => arg !== 'main.js');
+                runArgs.splice(1, 0, mongoUri);
+                
+                // Pipe the code as standard input and ensure it exits
+                finalCode = finalCode + `\nquit();\n`;
+                stdin = finalCode;
+            }
+
+            const exitCode = await this.runProcess(id, runCmd, runArgs, workDir, stdin, ws, false, language);
             
             ws.send(JSON.stringify({ type: 'exit', code: exitCode }));
 
@@ -285,7 +493,7 @@ class ExecutionManager {
         }
     }
 
-    runProcess(id, cmd, args, cwd, stdin, ws, isCompile) {
+    runProcess(id, cmd, args, cwd, stdin, ws, isCompile, language) {
         return new Promise((resolve, reject) => {
             // Fix Windows run commands
             if (isWin && cmd.startsWith('./')) {
@@ -294,12 +502,6 @@ class ExecutionManager {
 
             let customPath = process.env.PATH || '';
             if (isWin) {
-                // Hard-inject winget gcc path into environment to ensure it's always found
-                const wingetGccPath = path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'WinGet', 'Packages', 'BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe', 'mingw64', 'bin');
-                if (!customPath.includes(wingetGccPath)) {
-                    customPath = `${wingetGccPath};${customPath}`;
-                }
-                
                 // Hard-inject C# compiler (csc) path
                 const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319';
                 if (!customPath.includes(cscPath)) {
@@ -318,48 +520,86 @@ class ExecutionManager {
                     customPath = `${sqlitePath};${customPath}`;
                 }
 
-                // Hard-inject Swift path and SDKROOT
-                try {
-                    const swiftBase = path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Swift');
-                    const swiftToolchainsDir = path.join(swiftBase, 'Toolchains');
-                    if (fs.existsSync(swiftToolchainsDir)) {
-                        const toolchains = fs.readdirSync(swiftToolchainsDir);
-                        if (toolchains.length > 0) {
-                            const swiftPath = path.join(swiftToolchainsDir, toolchains[0], 'usr', 'bin');
-                            if (!customPath.includes(swiftPath)) {
-                                customPath = `${swiftPath};${customPath}`;
+                    // Hard-inject Swift path and SDKROOT
+                    try {
+                        const systemSwiftBase = path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Swift');
+                        const scoopSwiftBase = path.join(os.homedir(), 'scoop', 'apps', 'swift', 'current');
+                        const scoopExtractBase = path.join(os.homedir(), 'scoop', 'apps', 'swift', 'current', 'extract_folder', 'LocalApp', 'Programs', 'Swift');
+                        
+                        // Try system path first, then scoop paths
+                        const swiftBases = [systemSwiftBase, scoopSwiftBase, scoopExtractBase];
+                        
+                        for (const swiftBase of swiftBases) {
+                            if (!fs.existsSync(swiftBase)) continue;
+                            
+                            const swiftToolchainsDir = path.join(swiftBase, 'Toolchains');
+                            if (fs.existsSync(swiftToolchainsDir)) {
+                                const toolchains = fs.readdirSync(swiftToolchainsDir);
+                                if (toolchains.length > 0) {
+                                    // Handle scoop flattened path structure (just usr/bin directly under Toolchains)
+                                    // vs system installer nested structure (Toolchains/<version>/usr/bin)
+                                    let swiftPath = path.join(swiftToolchainsDir, 'usr', 'bin');
+                                    if (!fs.existsSync(swiftPath)) {
+                                        swiftPath = path.join(swiftToolchainsDir, toolchains[0], 'usr', 'bin');
+                                    }
+                                    
+                                    if (fs.existsSync(swiftPath) && !customPath.includes(swiftPath)) {
+                                        customPath = `${swiftPath};${customPath}`;
+                                    }
+                                }
                             }
-                        }
-                    }
-                    const swiftRuntimesDir = path.join(swiftBase, 'Runtimes');
-                    if (fs.existsSync(swiftRuntimesDir)) {
-                        const runtimes = fs.readdirSync(swiftRuntimesDir);
-                        if (runtimes.length > 0) {
-                            const runtimePath = path.join(swiftRuntimesDir, runtimes[0], 'usr', 'bin');
-                            if (!customPath.includes(runtimePath)) {
-                                customPath = `${runtimePath};${customPath}`;
+                            
+                            const swiftRuntimesDir = path.join(swiftBase, 'Runtimes');
+                            if (fs.existsSync(swiftRuntimesDir)) {
+                                const runtimes = fs.readdirSync(swiftRuntimesDir);
+                                if (runtimes.length > 0) {
+                                    let runtimePath = path.join(swiftRuntimesDir, 'usr', 'bin');
+                                    if (!fs.existsSync(runtimePath)) {
+                                        runtimePath = path.join(swiftRuntimesDir, runtimes[0], 'usr', 'bin');
+                                    }
+                                    
+                                    if (fs.existsSync(runtimePath) && !customPath.includes(runtimePath)) {
+                                        customPath = `${runtimePath};${customPath}`;
+                                    }
+                                }
                             }
-                        }
-                    }
-                    const swiftPlatformsDir = path.join(swiftBase, 'Platforms');
-                    if (fs.existsSync(swiftPlatformsDir)) {
-                        const platforms = fs.readdirSync(swiftPlatformsDir);
-                        if (platforms.length > 0) {
-                            const sdkPath = path.join(swiftPlatformsDir, platforms[0], 'Windows.platform', 'Developer', 'SDKs', 'Windows.sdk');
-                            if (fs.existsSync(sdkPath)) {
-                                process.env.SDKROOT = sdkPath;
+                            
+                            const swiftPlatformsDir = path.join(swiftBase, 'Platforms');
+                            if (fs.existsSync(swiftPlatformsDir)) {
+                                const platforms = fs.readdirSync(swiftPlatformsDir);
+                                if (platforms.length > 0) {
+                                    let sdkPath = path.join(swiftPlatformsDir, 'Windows.platform', 'Developer', 'SDKs', 'Windows.sdk');
+                                    if (!fs.existsSync(sdkPath)) {
+                                        sdkPath = path.join(swiftPlatformsDir, platforms[0], 'Windows.platform', 'Developer', 'SDKs', 'Windows.sdk');
+                                    }
+                                    
+                                    if (fs.existsSync(sdkPath)) {
+                                        process.env.SDKROOT = sdkPath;
+                                    }
+                                }
                             }
+                            
+                            // If we found a valid base and injected paths, stop checking
+                            break;
                         }
-                    }
+
                     const kotlinPath = path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Kotlin', 'kotlinc', 'bin');
                     if (fs.existsSync(kotlinPath) && !customPath.includes(kotlinPath)) {
                         customPath = `${kotlinPath};${customPath}`;
                     }
+                    const kotlinScoopPath = path.join(os.homedir(), 'scoop', 'apps', 'kotlin', 'current', 'bin');
+                    if (fs.existsSync(kotlinScoopPath) && !customPath.includes(kotlinScoopPath)) {
+                        customPath = `${kotlinScoopPath};${customPath}`;
+                    }
 
-                    // Hard-inject Strawberry Perl
+                    // Hard-inject Perl
                     const perlPath = 'C:\\Strawberry\\perl\\bin';
                     if (fs.existsSync(perlPath) && !customPath.includes(perlPath)) {
                         customPath = `${perlPath};${customPath}`;
+                    }
+                    const perlScoopPath = path.join(os.homedir(), 'scoop', 'apps', 'perl', 'current', 'perl', 'bin');
+                    if (fs.existsSync(perlScoopPath) && !customPath.includes(perlScoopPath)) {
+                        customPath = `${perlScoopPath};${customPath}`;
                     }
 
                     // Hard-inject Scala 3
@@ -368,8 +608,8 @@ class ExecutionManager {
                         customPath = `${scalaPath};${customPath}`;
                     }
 
-                    // Hard-inject Julia
-                    const juliaPath = path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Julia-1.12.6', 'bin');
+                    // Hard-inject Julia (via Scoop)
+                    const juliaPath = path.join(os.homedir(), 'scoop', 'apps', 'julia', 'current', 'bin');
                     if (fs.existsSync(juliaPath) && !customPath.includes(juliaPath)) {
                         customPath = `${juliaPath};${customPath}`;
                     }
@@ -413,6 +653,32 @@ class ExecutionManager {
                         customPath = `${javaPath};${customPath}`;
                     }
 
+                    // Auto-inject all scoop apps' current/bin, current, and nested bin directories
+                    try {
+                        const scoopAppsDir = path.join(os.homedir(), 'scoop', 'apps');
+                        if (fs.existsSync(scoopAppsDir)) {
+                            const apps = fs.readdirSync(scoopAppsDir);
+                            for (const app of apps) {
+                                const appCurrent = path.join(scoopAppsDir, app, 'current');
+                                const appBin = path.join(appCurrent, 'bin');
+                                if (fs.existsSync(appBin) && !customPath.includes(appBin)) {
+                                    customPath = `${appBin};${customPath}`;
+                                }
+                                if (fs.existsSync(appCurrent) && !customPath.includes(appCurrent)) {
+                                    customPath = `${appCurrent};${customPath}`;
+                                }
+                                // Special case for octave which uses mingw64/bin
+                                const octaveBin = path.join(appCurrent, 'mingw64', 'bin');
+                                if (fs.existsSync(octaveBin) && !customPath.includes(octaveBin)) {
+                                    customPath = `${octaveBin};${customPath}`;
+                                }
+                            }
+                        }
+                    } catch (e) {
+                        // ignore scoop loop errors
+                    }
+
+
                     // Hard-inject Groovy (via Scoop)
                     const groovyPath = path.join(os.homedir(), 'scoop', 'apps', 'groovy', 'current', 'bin');
                     if (fs.existsSync(groovyPath) && !customPath.includes(groovyPath)) {
@@ -429,6 +695,17 @@ class ExecutionManager {
                 }
             }
 
+            // Prioritize MSYS2 GCC for Objective-C, otherwise use WinLibs GCC
+            if (isWin) {
+                if (language === 'objective-c') {
+                    const msys2GccPath = path.join(os.homedir(), 'scoop', 'apps', 'msys2', 'current', 'mingw64', 'bin');
+                    customPath = `${msys2GccPath};${customPath}`;
+                } else {
+                    const wingetGccPath = path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'WinGet', 'Packages', 'BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe', 'mingw64', 'bin');
+                    customPath = `${wingetGccPath};${customPath}`;
+                }
+            }
+            process.env.PATH = customPath;
             const env = { ...process.env, PYTHONIOENCODING: 'utf8', LANG: 'en_US.UTF-8', PATH: customPath };
 
             if (isWin) {
@@ -461,6 +738,7 @@ class ExecutionManager {
             let outputSize = 0;
             let outputLimitReached = false;
             let compileOutput = '';
+            let mqlOutput = '';
 
             let timeoutId = setTimeout(() => {
                 ws.send(JSON.stringify({ type: 'stderr', data: `\n[Execution timed out after ${TIMEOUT_MS / 1000} seconds]\n` }));
@@ -479,6 +757,8 @@ class ExecutionManager {
                 }
                 if (isCompile) {
                     compileOutput += data.toString();
+                } else if (cmd.includes('mongosh')) {
+                    mqlOutput += data.toString();
                 } else {
                     ws.send(JSON.stringify({ type: 'stdout', data: data.toString() }));
                 }
@@ -505,8 +785,8 @@ class ExecutionManager {
                 child.stdin.write(stdin);
             }
             
-            // If it's a compile step, end the stdin immediately as it doesn't need interactivity
-            if (isCompile) {
+            // If it's a compile step or mongosh, end the stdin immediately as it doesn't need interactivity
+            if (isCompile || cmd.includes('mongosh')) {
                 child.stdin.end();
             }
 
@@ -534,6 +814,14 @@ class ExecutionManager {
             child.on('close', (code) => {
                 clearTimeout(timeoutId);
                 this.runningProcesses.delete(id);
+                
+                if (cmd.includes('mongosh') && mqlOutput.length > 0) {
+                    let processed = mqlOutput.replace(/^[a-zA-Z0-9_.-]+>\s*(?:\|\s*)*/gm, '');
+                    if (processed.trim()) {
+                        ws.send(JSON.stringify({ type: 'stdout', data: processed + '\n' }));
+                    }
+                }
+
                 if (code !== 0 && isCompile) {
                     if (compileOutput.length > 0) {
                         ws.send(JSON.stringify({ type: 'stderr', data: compileOutput }));

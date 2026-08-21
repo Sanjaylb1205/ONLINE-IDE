@@ -314,7 +314,7 @@ const ShareEditor = ({ isDarkMode }) => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[80vh] px-2 bg-gray-100 dark:bg-gray-900">
+      <div className="flex items-center justify-center min-h-[80vh] px-2 bg-gray-100 dark:bg-[#000c18]">
         <div className="flex items-center text-lg text-gray-500 font-medium">
           <span>Loading</span>
           <FaSpinner className="ml-2 animate-spin" />

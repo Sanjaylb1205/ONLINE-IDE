@@ -1356,14 +1356,14 @@ const CodeEditor = ({
     },
     {
       action: handleCopy,
-      bgColor: "bg-purple-500",
+      bgColor: "bg-blue-500",
       icon: <FaCopy className="mr-2 mt-1" />,
       text: cpyBtnState,
       disabled: code.trim().length === 0,
     },
     {
       action: () => downloadFile(code, "file", language),
-      bgColor: "bg-orange-500",
+      bgColor: "bg-blue-500",
       icon: <FaDownload className="mr-2 mt-1" />,
       text: "Download",
       disabled: code.trim().length === 0,
@@ -1413,7 +1413,7 @@ const CodeEditor = ({
     },
     {
       action: shareLink,
-      bgColor: "bg-fuchsia-500",
+      bgColor: "bg-cyan-500",
       icon: <FaShare className="mr-2 mt-1" />,
       text: "Share",
       disabled:

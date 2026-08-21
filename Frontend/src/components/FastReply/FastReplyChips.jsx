@@ -44,9 +44,9 @@ const FastReplyChips = ({ onActionClick, hasError, isCodeEmpty }) => {
         <button
           key={action.id}
           onClick={() => onActionClick(action.id, action.label)}
-          className="flex-shrink-0 flex items-center space-x-1.5 px-3 py-1.5 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/10 rounded-full text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-400 transition-colors shadow-sm"
+          className="flex-shrink-0 flex items-center space-x-1.5 px-3 py-1.5 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-full text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/20 dark:hover:text-blue-400 transition-colors shadow-sm"
         >
-          <span className="text-indigo-500 dark:text-indigo-400 opacity-80">{action.icon}</span>
+          <span className="text-blue-500 dark:text-blue-400 opacity-80">{action.icon}</span>
           <span>{action.label}</span>
         </button>
       ))}

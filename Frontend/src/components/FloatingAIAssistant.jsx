@@ -287,17 +287,17 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed bottom-24 right-6 w-[calc(100%-48px)] md:w-full max-w-[420px] h-[calc(100vh-140px)] max-h-[800px] bg-white dark:bg-[#1a1f33] rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] border border-gray-200 dark:border-white/10 z-50 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-300">
+    <div className="fixed bottom-24 right-6 w-[calc(100%-48px)] md:w-full max-w-[420px] h-[calc(100vh-140px)] max-h-[800px] bg-white dark:bg-[#001124] rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] border border-gray-200 dark:border-white/10 z-50 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-300">
       
       {/* Sidebar Overlay inside widget */}
       {sidebarOpen && (
-        <div className="absolute inset-0 z-20 flex bg-white dark:bg-[#1a1f33]">
+        <div className="absolute inset-0 z-20 flex bg-white dark:bg-[#001124]">
           <div className="w-full flex flex-col">
             <div className="p-4 border-b border-gray-200 dark:border-white/5 flex flex-col space-y-3">
               <div className="flex justify-between items-center">
                 <button 
                   onClick={handleNewChat}
-                  className="flex-grow flex items-center justify-center space-x-2 bg-indigo-500 hover:bg-indigo-600 text-white p-2.5 rounded-xl transition shadow-sm font-medium"
+                  className="flex-grow flex items-center justify-center space-x-2 bg-blue-500 hover:bg-blue-600 text-white p-2.5 rounded-xl transition shadow-sm font-medium"
                 >
                   <FiPlus /> <span>New Chat</span>
                 </button>
@@ -312,7 +312,7 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
                   placeholder="Search conversations..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 text-gray-800 dark:text-gray-200"
+                  className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 text-gray-800 dark:text-gray-200"
                 />
               </div>
             </div>
@@ -326,14 +326,14 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
                 <div 
                   key={conv._id}
                   onClick={() => { setCurrentConvId(conv._id); setSidebarOpen(false); }}
-                  className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition ${currentConvId === conv._id ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300'}`}
+                  className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition ${currentConvId === conv._id ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300'}`}
                 >
                   <div className="flex items-center space-x-3 overflow-hidden">
                     <FiMessageSquare className="flex-shrink-0" />
                     <span className="truncate text-sm font-medium">{conv.title}</span>
                   </div>
                   <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={(e) => handleRenameChat(e, conv._id, conv.title)} className="p-1 text-gray-400 hover:text-indigo-500 transition">
+                    <button onClick={(e) => handleRenameChat(e, conv._id, conv.title)} className="p-1 text-gray-400 hover:text-blue-500 transition">
                       <FiEdit2 className="text-xs" />
                     </button>
                     <button onClick={(e) => handleDeleteChat(e, conv._id)} className="p-1 text-gray-400 hover:text-red-500 transition">
@@ -348,13 +348,13 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-white/5 bg-white/60 dark:bg-[#1a1f33]/60 backdrop-blur-md z-10">
+      <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-white/5 bg-white/60 dark:bg-[#001124]/60 backdrop-blur-md z-10">
         <div className="flex items-center space-x-2">
           <button onClick={() => setSidebarOpen(true)} className="p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 rounded-md transition">
             <FiMenu className="text-lg" />
           </button>
           <div className="flex items-center space-x-2">
-            <BsStars className="text-indigo-500 text-xl" />
+            <BsStars className="text-blue-500 text-xl" />
             <div>
               <h1 className="text-sm font-bold text-gray-900 dark:text-white leading-tight">AI Assistant</h1>
               <div className="flex items-center space-x-1">
@@ -365,7 +365,7 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
           </div>
         </div>
         <div className="flex items-center space-x-1">
-          <button onClick={handleNewChat} className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-md transition" title="New Chat">
+          <button onClick={handleNewChat} className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition" title="New Chat">
             <FiRefreshCw className="text-sm" />
           </button>
           <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 rounded-md transition" title="Minimize">
@@ -378,7 +378,7 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
       <div className="flex-grow overflow-y-auto p-4 space-y-5 bg-gray-50/50 dark:bg-black/10">
         {messages.length === 0 && (
           <div className="h-full flex flex-col items-center justify-center text-center space-y-4 animate-in fade-in duration-500 px-2">
-            <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-500/20 rounded-full flex items-center justify-center text-indigo-500 mb-2">
+            <div className="w-16 h-16 bg-blue-100 dark:bg-blue-500/20 rounded-full flex items-center justify-center text-blue-500 mb-2">
               <BsStars className="text-3xl" />
             </div>
             <div>
@@ -391,9 +391,9 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
                 <button 
                   key={i}
                   onClick={() => handleSend(prompt)}
-                  className="p-3 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/5 hover:border-indigo-300 dark:hover:border-indigo-500/50 rounded-xl text-left text-xs font-medium text-indigo-600 dark:text-indigo-400 transition-all hover:shadow-sm flex flex-col space-y-1.5"
+                  className="p-3 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/5 hover:border-blue-300 dark:hover:border-blue-500/50 rounded-xl text-left text-xs font-medium text-blue-600 dark:text-blue-400 transition-all hover:shadow-sm flex flex-col space-y-1.5"
                 >
-                  <div className="flex items-center text-indigo-500 space-x-1">
+                  <div className="flex items-center text-blue-500 space-x-1">
                     {i === 0 && <FiMessageSquare className="shrink-0" />}
                     {i === 1 && <FiTrash2 className="shrink-0" />}
                     {i === 2 && <FiRefreshCw className="shrink-0" />}
@@ -409,7 +409,7 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
         {messages.map((msg, index) => (
           <div key={index} className={`flex space-x-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
             {msg.role === "model" && (
-              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-100 dark:border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mt-1">
+              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-50 dark:bg-blue-500/20 border border-blue-100 dark:border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 mt-1">
                 <BsStars className="text-xs" />
               </div>
             )}
@@ -418,8 +418,8 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
               <div 
                 className={`rounded-2xl p-3 shadow-sm text-sm ${
                   msg.role === "user" 
-                    ? "bg-indigo-600 text-white rounded-tr-sm" 
-                    : "bg-white dark:bg-[#252b43] text-gray-800 dark:text-gray-200 rounded-tl-sm border border-gray-100 dark:border-white/5"
+                    ? "bg-blue-600 text-white rounded-tr-sm" 
+                    : "bg-white dark:bg-[#06192e] text-gray-800 dark:text-gray-200 rounded-tl-sm border border-gray-100 dark:border-white/5"
                 }`}
               >
                 {msg.role === "user" ? (
@@ -445,7 +445,7 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
                               </div>
                             </div>
                           ) : (
-                            <code className="bg-[#0f1222] text-indigo-300 rounded px-1.5 py-0.5 text-xs font-mono" {...props}>
+                            <code className="bg-[#0f1222] text-blue-300 rounded px-1.5 py-0.5 text-xs font-mono" {...props}>
                               {children}
                             </code>
                           )
@@ -460,15 +460,15 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
               
               <div className={`flex items-center space-x-2 text-[10px] text-gray-400 px-1 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 {msg.createdAt && <span>{new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>}
-                {msg.role === "user" && <span className="text-indigo-400 ml-1">✓✓</span>}
+                {msg.role === "user" && <span className="text-blue-400 ml-1">✓✓</span>}
                 
                 {msg.role === "model" && !isLoading && (
                   <>
-                    <button onClick={() => handleCopy(msg.content)} className="hover:text-indigo-500 transition ml-2" title="Copy answer">
+                    <button onClick={() => handleCopy(msg.content)} className="hover:text-blue-500 transition ml-2" title="Copy answer">
                       <FiCopy />
                     </button>
                     {index === messages.length - 1 && (
-                      <button onClick={handleRegenerate} className="hover:text-indigo-500 transition" title="Regenerate response">
+                      <button onClick={handleRegenerate} className="hover:text-blue-500 transition" title="Regenerate response">
                         <FiRefreshCw />
                       </button>
                     )}
@@ -481,13 +481,13 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
 
         {isLoading && (!messages.length || messages[messages.length - 1].role === "user") && (
            <div className="flex space-x-3 justify-start">
-             <div className="flex-shrink-0 w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-100 dark:border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mt-1">
+             <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-50 dark:bg-blue-500/20 border border-blue-100 dark:border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 mt-1">
                <BsStars className="text-xs" />
              </div>
-             <div className="bg-white dark:bg-[#252b43] rounded-2xl rounded-tl-sm p-3 flex items-center space-x-1.5 border border-gray-100 dark:border-white/5 shadow-sm h-10">
-               <div className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce"></div>
-               <div className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: "0.2s" }}></div>
-               <div className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: "0.4s" }}></div>
+             <div className="bg-white dark:bg-[#06192e] rounded-2xl rounded-tl-sm p-3 flex items-center space-x-1.5 border border-gray-100 dark:border-white/5 shadow-sm h-10">
+               <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce"></div>
+               <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: "0.2s" }}></div>
+               <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: "0.4s" }}></div>
              </div>
            </div>
         )}
@@ -495,7 +495,7 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
       </div>
 
       {/* Input Area */}
-      <div className="p-3 bg-white dark:bg-[#1a1f33] border-t border-gray-200 dark:border-white/5 flex flex-col items-center z-10">
+      <div className="p-3 bg-white dark:bg-[#001124] border-t border-gray-200 dark:border-white/5 flex flex-col items-center z-10">
         
         {isLoading && (
           <button 
@@ -512,13 +512,13 @@ const FloatingAIAssistant = ({ isOpen, onClose }) => {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask me anything about your code..."
-            className="w-full bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl pl-4 pr-12 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-gray-800 dark:text-white resize-none min-h-[44px] max-h-[120px] shadow-inner transition-all text-sm"
+            className="w-full bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl pl-4 pr-12 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-gray-800 dark:text-white resize-none min-h-[44px] max-h-[120px] shadow-inner transition-all text-sm"
             rows="1"
           />
           <button
             onClick={() => handleSend(null)}
             disabled={!input.trim() || isLoading}
-            className="absolute right-2 bottom-2 p-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white rounded-lg transition-colors shadow-sm"
+            className="absolute right-2 bottom-2 p-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 text-white rounded-lg transition-colors shadow-sm"
           >
             <FiSend className="text-sm" />
           </button>

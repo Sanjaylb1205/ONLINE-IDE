@@ -153,7 +153,7 @@ const Login = () => {
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Email Field */}
           <div className="relative flex items-center">
-            <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+            <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
               <HiOutlineMail />
             </div>
             <input
@@ -165,13 +165,13 @@ const Login = () => {
               required
               disabled={loading}
               autoComplete="email"
-              className="w-full pl-12 pr-4 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+              className="w-full pl-12 pr-4 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
             />
           </div>
 
           {/* Password Field */}
           <div className="relative flex items-center">
-            <div className="absolute left-4 text-purple-600 text-xl pointer-events-none">
+            <div className="absolute left-4 text-blue-600 text-xl pointer-events-none">
               <HiOutlineLockClosed />
             </div>
             <input
@@ -183,7 +183,7 @@ const Login = () => {
               required
               disabled={loading}
               autoComplete="current-password"
-              className="w-full pl-12 pr-12 py-3.5 bg-white border border-purple-200/80 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
+              className="w-full pl-12 pr-12 py-3.5 bg-white border border-blue-200/80 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-slate-800 placeholder-slate-400 text-[15px] outline-none transition-all shadow-sm"
             />
             <button
               type="button"
@@ -201,14 +201,14 @@ const Login = () => {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded text-purple-600 accent-purple-600 border-slate-300 focus:ring-purple-500 cursor-pointer"
+                className="w-4 h-4 rounded text-blue-600 accent-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
               />
               <span className="text-[14px] font-medium text-slate-800">Remember me</span>
             </label>
             <button
               type="button"
               onClick={() => navigate("/forgot-password")}
-              className="text-[14px] font-medium text-purple-600 hover:text-purple-700 cursor-pointer transition-colors"
+              className="text-[14px] font-medium text-blue-600 hover:text-blue-700 cursor-pointer transition-colors"
             >
               Forgot Password?
             </button>
@@ -254,7 +254,7 @@ const Login = () => {
 
         {/* Google Login */}
         <div className={`relative ${!captchaToken || loading ? "pointer-events-none opacity-60" : ""}`}>
-          <div className="flex justify-center rounded-xl overflow-hidden shadow-sm border border-purple-200/80">
+          <div className="flex justify-center rounded-xl overflow-hidden shadow-sm border border-blue-200/80">
             <GoogleLogin
               onSuccess={handleGoogleLoginSuccess}
               onError={() => setGoogleLoginError("Google login failed. Please try again.")}
@@ -286,7 +286,7 @@ const Login = () => {
           Don't have an account?{" "}
           <button
             onClick={() => navigate("/register")}
-            className="text-purple-600 font-medium cursor-pointer hover:underline ml-1"
+            className="text-blue-600 font-medium cursor-pointer hover:underline ml-1"
           >
             Create one
           </button>

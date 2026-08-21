@@ -1,8 +1,7 @@
-#import <Foundation/Foundation.h>
+#include <objc/Object.h>
+#include <stdio.h>
 
-int main(int argc, const char * argv[]) {
-    @autoreleasepool {
-        NSLog(@"Hello, World!");
-    }
+int main() {
+    printf("Hello, World!\n");
     return 0;
 }

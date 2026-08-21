@@ -16,12 +16,12 @@ const languageIcons = {
   javascript: <SiJavascript className="text-yellow-400" />,
   cpp: <SiCplusplus className="text-blue-500" />,
   c: <SiC className="text-blue-400" />,
-  rust: <SiRust className="text-orange-500" />,
-  html: <SiHtml5 className="text-orange-500" />,
+  rust: <SiRust className="text-blue-500" />,
+  html: <SiHtml5 className="text-blue-500" />,
   css: <FaCss3Alt className="text-blue-500" />,
-  java: <FaJava className="text-orange-600" />,
+  java: <FaJava className="text-blue-600" />,
   go: <SiGo className="text-cyan-400" />,
-  swift: <SiSwift className="text-orange-500" />,
+  swift: <SiSwift className="text-blue-500" />,
   ruby: <SiRuby className="text-red-500" />,
   typescript: <SiTypescript className="text-blue-500" />,
   mongodb: <SiMongodb className="text-green-500" />
@@ -228,12 +228,12 @@ const MyCodes = () => {
 
   return (
     <div className="flex-grow flex flex-col h-[calc(100vh-100px)] max-w-6xl mx-auto p-4 w-full relative z-10 overflow-y-auto custom-scrollbar">
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-purple-500/10 dark:bg-purple-500/5 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
+      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-blue-500/10 dark:bg-blue-500/5 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
 
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 px-4 gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex items-center space-x-3">
-            <BiCodeBlock className="text-purple-500" />
+            <BiCodeBlock className="text-blue-500" />
             <span>My Codes</span>
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mt-2">Manage your saved snippets and projects.</p>
@@ -246,12 +246,12 @@ const MyCodes = () => {
             placeholder="Search codes..." 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm text-gray-800 dark:text-white shadow-sm"
+            className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-800 dark:text-white shadow-sm"
           />
         </div>
       </div>
 
-      <div className="bg-white/60 dark:bg-[#1a1f33]/60 backdrop-blur-md rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm overflow-hidden mx-4">
+      <div className="bg-white/60 dark:bg-[#001124]/60 backdrop-blur-md rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm overflow-hidden mx-4">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -272,7 +272,7 @@ const MyCodes = () => {
                 filteredCodes.map((code) => (
                   <tr key={code._id} className="border-b border-gray-100 dark:border-white/5 hover:bg-white dark:hover:bg-white/5 transition-colors group">
                     <td className="py-4 px-6">
-                      <div className="font-medium text-gray-900 dark:text-white group-hover:text-purple-500 transition-colors cursor-pointer" onClick={() => handleOpenCode(code)}>
+                      <div className="font-medium text-gray-900 dark:text-white group-hover:text-blue-500 transition-colors cursor-pointer" onClick={() => handleOpenCode(code)}>
                         {code.title}
                       </div>
                     </td>
@@ -295,8 +295,8 @@ const MyCodes = () => {
                     </td>
                     <td className="py-4 px-6 text-right">
                       <div className="flex items-center justify-end space-x-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => handleOpenCode(code)} className="p-2 text-gray-400 hover:text-purple-500 transition-colors" title="Open in Editor"><FiPlay /></button>
-                        <button onClick={() => handleRename(code)} className="p-2 text-gray-400 hover:text-orange-500 transition-colors" title="Rename"><FiEdit2 /></button>
+                        <button onClick={() => handleOpenCode(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Open in Editor"><FiPlay /></button>
+                        <button onClick={() => handleRename(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Rename"><FiEdit2 /></button>
                         <button onClick={() => handleShare(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Share"><FiShare2 /></button>
                         <button onClick={() => handleDelete(code._id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors" title="Delete"><FiTrash2 /></button>
                       </div>

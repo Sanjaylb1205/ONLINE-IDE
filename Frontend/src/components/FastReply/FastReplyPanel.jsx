@@ -139,12 +139,12 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
   if (!isOpen) return null;
 
   return (
-    <div className="absolute inset-y-0 right-0 w-full md:w-[450px] bg-white dark:bg-[#15192b] border-l border-gray-200 dark:border-white/10 shadow-2xl flex flex-col z-50 transform transition-transform duration-300 translate-x-0">
+    <div className="absolute inset-y-0 right-0 w-full md:w-[450px] bg-white dark:bg-[#000c18] border-l border-gray-200 dark:border-white/10 shadow-2xl flex flex-col z-50 transform transition-transform duration-300 translate-x-0">
       
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#1a1f33]">
+      <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#001124]">
         <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-500 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full bg-blue-500/20 text-blue-500 flex items-center justify-center">
             <BsStars />
           </div>
           <div>
@@ -156,7 +156,7 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
           <select
             value={aiProvider}
             onChange={(e) => setAiProvider(e.target.value)}
-            className="bg-transparent text-xs text-gray-700 dark:text-gray-300 font-medium border border-gray-300 dark:border-gray-600 rounded px-1 py-1 outline-none focus:border-indigo-500"
+            className="bg-transparent text-xs text-gray-700 dark:text-gray-300 font-medium border border-gray-300 dark:border-gray-600 rounded px-1 py-1 outline-none focus:border-blue-500"
           >
             <option value="gemini" className="bg-white dark:bg-gray-800">Gemini</option>
             <option value="deepseek" className="bg-white dark:bg-gray-800">DeepSeek</option>
@@ -174,8 +174,8 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
           <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
             <div className={`max-w-[90%] rounded-2xl p-4 text-sm shadow-sm ${
               msg.role === 'user' 
-                ? 'bg-indigo-500 text-white rounded-tr-none' 
-                : 'bg-white dark:bg-[#1a1f33] border border-gray-200 dark:border-white/5 text-gray-800 dark:text-gray-200 rounded-tl-none'
+                ? 'bg-blue-500 text-white rounded-tr-none' 
+                : 'bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/5 text-gray-800 dark:text-gray-200 rounded-tl-none'
             }`}>
               {msg.role === 'user' ? (
                 <div className="font-medium">{msg.content}</div>
@@ -193,7 +193,7 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
                           onApply={onApplyCode}
                         />
                       ) : (
-                        <code className="bg-gray-100 dark:bg-black/40 text-indigo-500 dark:text-indigo-300 rounded px-1.5 py-0.5 text-xs font-mono" {...props}>
+                        <code className="bg-gray-100 dark:bg-black/40 text-blue-500 dark:text-blue-300 rounded px-1.5 py-0.5 text-xs font-mono" {...props}>
                           {children}
                         </code>
                       )
@@ -209,7 +209,7 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
 
         {isLoading && (
           <div className="flex space-x-2 items-center text-gray-500 dark:text-gray-400 text-sm">
-            <BsStars className="animate-spin text-indigo-500" />
+            <BsStars className="animate-spin text-blue-500" />
             <span>Analyzing code...</span>
           </div>
         )}
@@ -218,7 +218,7 @@ const FastReplyPanel = ({ isOpen, onClose, code, language, output, action, onApp
 
       {/* Footer controls */}
       {isLoading && (
-        <div className="p-3 border-t border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#1a1f33] flex justify-center">
+        <div className="p-3 border-t border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#001124] flex justify-center">
           <button 
             onClick={stopGenerating}
             className="flex items-center space-x-2 px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500/20 rounded-full text-sm transition"

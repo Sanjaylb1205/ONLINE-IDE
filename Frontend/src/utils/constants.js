@@ -20,4 +20,4 @@ export const USERNAME_REGEX =
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 export const PASSWORD_REGEX = /^.{8,64}$/;
 
-export const MAX_SIZE = 0.5 * 1024 * 1024;
+export const MAX_SIZE = 5 * 1024 * 1024;

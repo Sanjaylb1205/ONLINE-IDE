@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 
 import { ThemeContext } from './ThemeProvider'; // Assuming ThemeContext is here
-import { LOCAL_STORAGE_TOKEN_KEY } from '../utils/constants';
+import { LOCAL_STORAGE_TOKEN_KEY, BACKEND_API_URL } from '../utils/constants';
 export const SettingsContext = createContext();
 
 export const SettingsProvider = ({ children }) => {
@@ -21,7 +21,7 @@ export const SettingsProvider = ({ children }) => {
         return;
       }
       
-      const res = await fetch('http://localhost:5000/api/settings', {
+      const res = await fetch(`${BACKEND_API_URL}/api/settings`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -50,7 +50,7 @@ export const SettingsProvider = ({ children }) => {
 
     try {
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-      await fetch('http://localhost:5000/api/settings', {
+      await fetch(`${BACKEND_API_URL}/api/settings`, {
         method: 'PATCH',
         headers: { 
           'Content-Type': 'application/json',
@@ -68,7 +68,7 @@ export const SettingsProvider = ({ children }) => {
   const resetAllSettings = async () => {
     try {
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-      const res = await fetch('http://localhost:5000/api/settings/reset', {
+      const res = await fetch(`${BACKEND_API_URL}/api/settings/reset`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
