@@ -1,12 +1,6 @@
 An online IDE with secure login functionality that allows users to run code, generate new code, refactor existing code, and share it with anyone.
 
-![Homepage](Images/Homepage.png)
-
 ![Lines of code](https://sloc.xyz/github/gladw-in/online-ide)
-
-## Diagram
-
-![Diagram](Images/Diagram.png)
 
 ## Frontend Dependencies:
 - **[monaco-editor](https://microsoft.github.io/monaco-editor/)**: A fast code editor React wrapper, commonly used in applications like Visual Studio Code.
@@ -184,77 +178,6 @@ To see how the release version looks:
 ```
 npm run preview
 ```
-
-# Screenshots
-
-### Homepage
-![Homepage](Images/Homepage.png)
-
-### HTML, CSS, JS
-![HTML, CSS, JS](Images/HtmlCssJs.png)
-
-### Python
-![Python](Images/Python.png)
-
-### JavaScript
-![JavaScript](Images/Javascript.png)
-
-### C
-![C](Images/C.png)
-
-### C++
-![C++](Images/Cplusplus.png)
-
-### Java
-![Java](Images/Java.png)
-
-### C#
-![C#](Images/CSharp.png)
-
-### Rust
-![Rust](Images/Rust.png)
-
-### Go
-![Go](Images/Go.png)
-
-### Verilog
-![Verilog](Images/Verilog.png)
-
-### SQL
-![SQL](Images/Sql.png)
-
-### MongoDB
-![MongoDB](Images/MongoDB.png)
-
-### Swift
-![Swift](Images/Swift.png)
-
-### Typescript
-![Typescript](Images/Typescript.png)
-
-### Dart
-![Dart](Images/Dart.png)
-
-### Kotlin
-![Kotlin](Images/Kotlin.png)
-
-### Perl
-![Perl](Images/Perl.png)
-
-### Scala
-![Scala](Images/Scala.png)
-
-### Julia
-![Julia](Images/Julia.png)
-
-### Accounts
-![Accounts](Images/Accounts.png)
-
-### Login
-![Login](Images/Login.png)
-
-### Register
-![Register](Images/Register.png)
 
 ## License
 
