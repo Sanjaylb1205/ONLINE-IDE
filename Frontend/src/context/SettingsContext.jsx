@@ -29,9 +29,9 @@ export const SettingsProvider = ({ children }) => {
       setSettings(data);
       
       // Apply theme on load
-      if (data.appearance) {
-        if (data.appearance.theme === 'Dark' && !isDarkMode) toggleTheme();
-        if (data.appearance.theme === 'Light' && isDarkMode) toggleTheme();
+      if (data.theme) {
+        if (data.theme === 'Dark' && !isDarkMode) toggleTheme();
+        if (data.theme === 'Light' && isDarkMode) toggleTheme();
       }
       
     } catch (err) {
@@ -47,6 +47,11 @@ export const SettingsProvider = ({ children }) => {
       ...prev,
       [key]: value
     }));
+
+    if (key === 'theme') {
+      if (value === 'Dark' && !isDarkMode) toggleTheme();
+      if (value === 'Light' && isDarkMode) toggleTheme();
+    }
 
     try {
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
@@ -79,8 +84,36 @@ export const SettingsProvider = ({ children }) => {
     }
   };
 
+  const clearAIHistory = async () => {
+    try {
+      const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
+      await fetch(`${BACKEND_API_URL}/api/chat/history/clear`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch (err) {
+      console.error('Error clearing AI history:', err);
+    }
+  };
+
+  const deleteAccount = async () => {
+    try {
+      const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
+      const res = await fetch(`${BACKEND_API_URL}/api/user/delete`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        localStorage.removeItem(LOCAL_STORAGE_TOKEN_KEY);
+        window.location.href = '/login';
+      }
+    } catch (err) {
+      console.error('Error deleting account:', err);
+    }
+  };
+
   return (
-    <SettingsContext.Provider value={{ settings, updateSetting, loading, fetchSettings, resetAllSettings }}>
+    <SettingsContext.Provider value={{ settings, updateSetting, loading, fetchSettings, resetAllSettings, clearAIHistory, deleteAccount }}>
       {children}
     </SettingsContext.Provider>
   );

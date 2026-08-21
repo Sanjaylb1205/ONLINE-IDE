@@ -16,9 +16,12 @@ const ACTIONS = [
   { id: 'SECURITY_CHECK', label: 'Security Check', icon: <FiShield /> }
 ];
 
-const FastReplyChips = ({ onActionClick, hasError, isCodeEmpty }) => {
+const FastReplyChips = ({ onActionClick, hasError, isCodeEmpty, settings }) => {
   // Sort actions based on context priority
   const getSortedActions = () => {
+    // Check if AI is entirely disabled
+    if (settings && settings.aiEnabled === false) return [];
+
     let priorities = {};
     if (hasError) {
       priorities = { 'EXPLAIN_ERROR': 1, 'FIX_CODE': 2, 'FIND_BUG': 3 };
@@ -29,11 +32,21 @@ const FastReplyChips = ({ onActionClick, hasError, isCodeEmpty }) => {
       priorities = { 'EXPLAIN_CODE': 1, 'OPTIMIZE': 2, 'REFACTOR': 3, 'GENERATE_TESTS': 4 };
     }
 
-    return [...ACTIONS].sort((a, b) => {
-      const rankA = priorities[a.id] || 99;
-      const rankB = priorities[b.id] || 99;
-      return rankA - rankB;
-    });
+    return [...ACTIONS]
+      .filter(action => {
+        if (!settings) return true;
+        if (action.id === 'EXPLAIN_CODE' && settings.aiExplainCode === false) return false;
+        if (action.id === 'FIX_CODE' && settings.aiFixErrors === false) return false;
+        if (action.id === 'OPTIMIZE' && settings.aiOptimizeCode === false) return false;
+        if (action.id === 'REFACTOR' && settings.aiRefactorCode === false) return false;
+        if (action.id === 'COMPLETE_CODE' && settings.aiCodeGeneration === false) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const rankA = priorities[a.id] || 99;
+        const rankB = priorities[b.id] || 99;
+        return rankA - rankB;
+      });
   };
 
   const sortedActions = getSortedActions();

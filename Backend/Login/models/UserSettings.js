@@ -3,106 +3,111 @@ const mongoose = require('mongoose');
 const userSettingsSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
   
-  // Editor
+  // 1. General
+  defaultLanguage: { type: String, default: "javascript" },
+  autoSave: { type: Boolean, default: true },
+  autoSaveInterval: { type: String, default: "30s" },
+  restoreLastOpened: { type: Boolean, default: true },
+  confirmCloseUnsaved: { type: Boolean, default: true },
+
+  // 2. Editor
+  theme: { type: String, default: "Dark" }, // Shared with Appearance
   fontFamily: { type: String, default: "Fira Code" },
-  fontSize: { type: String, default: "14px" },
-  lineHeight: { type: String, default: "24px" },
+  fontSize: { type: String, default: "14" },
   tabSize: { type: String, default: "4" },
+  insertSpaces: { type: Boolean, default: true },
   wordWrap: { type: Boolean, default: true },
   lineNumbers: { type: Boolean, default: true },
   minimap: { type: Boolean, default: true },
-  autoIndentation: { type: Boolean, default: true },
   autoClosingBrackets: { type: Boolean, default: true },
   autoClosingQuotes: { type: Boolean, default: true },
-  autoSave: { type: Boolean, default: true },
-  formatOnSave: { type: Boolean, default: true },
-  trimTrailingWhitespace: { type: Boolean, default: true },
-  codeFolding: { type: Boolean, default: true },
   autoComplete: { type: Boolean, default: true },
-  parameterHints: { type: Boolean, default: true },
-  intelliSenseSuggestions: { type: Boolean, default: true },
+  formatOnSave: { type: Boolean, default: true },
   cursorStyle: { type: String, default: "Line" },
   cursorBlinking: { type: String, default: "Blink" },
-  smoothScrolling: { type: Boolean, default: true },
+  codeFolding: { type: Boolean, default: true },
 
-  // Appearance
-  theme: { type: String, default: "Dark" },
-  accentColor: { type: String, default: "Purple" },
-  sidebarPosition: { type: String, default: "Left" },
-  compactMode: { type: Boolean, default: false },
-  uiDensity: { type: String, default: "Comfortable" },
-  borderRadius: { type: String, default: "Medium" },
-  animationSpeed: { type: String, default: "Normal" },
-  enableGlassmorphism: { type: Boolean, default: true },
-  backgroundBlur: { type: String, default: "Medium" },
-  editorBackgroundOpacity: { type: String, default: "100%" },
-  customWallpaper: { type: String, default: "" },
-  iconSize: { type: String, default: "Medium" },
-  fontStyle: { type: String, default: "Normal" },
-  zoomLevel: { type: String, default: "100%" },
+  // 3. Code Execution
+  executionTimeout: { type: String, default: "10s" },
+  maxOutputSize: { type: String, default: "1MB" },
+  clearOutputBeforeExecution: { type: Boolean, default: true },
+  autoRunCode: { type: Boolean, default: false },
+  showExecutionTime: { type: Boolean, default: true },
+  showMemoryUsage: { type: Boolean, default: false },
+  stdinBehavior: { type: String, default: "Prompt" },
 
-  // Keybindings
-  keymap: { type: String, default: "VS Code" },
-  vimMode: { type: Boolean, default: false },
-  emacsMode: { type: Boolean, default: false },
-  
-  // Account
+  // 4. Languages (Versions and behaviors)
+  pythonVersion: { type: String, default: "3.10" },
+  javaVersion: { type: String, default: "17" },
+  cppVersion: { type: String, default: "c++17" },
+  nodeVersion: { type: String, default: "18.x" },
+
+  // 5. AI Settings
+  aiEnabled: { type: Boolean, default: true },
+  aiCodeGeneration: { type: Boolean, default: true },
+  aiExplainCode: { type: Boolean, default: true },
+  aiFixErrors: { type: Boolean, default: true },
+  aiOptimizeCode: { type: Boolean, default: true },
+  aiRefactorCode: { type: Boolean, default: true },
+  aiResponseLength: { type: String, default: "Medium" },
+  aiModelSelection: { type: String, default: "Gemini 1.5 Flash" },
+
+  // 6. Files & Projects
+  autoSaveProjects: { type: Boolean, default: true },
+  fileVersioning: { type: Boolean, default: false },
+  showHiddenFiles: { type: Boolean, default: false },
+
+  // 7. Sharing
+  defaultProjectVisibility: { type: String, default: "Private" },
+  defaultSharePermissions: { type: String, default: "View Only" },
+  allowLiveCollaboration: { type: Boolean, default: false },
+  requireApprovalToJoin: { type: Boolean, default: true },
+  enableShareExpiration: { type: Boolean, default: false },
+  shareExpirationTime: { type: String, default: "7 Days" },
+
+  // 8. Account (Some mirror User model, some are settings)
   profilePicture: { type: String, default: "" },
   username: { type: String, default: "Guest" },
   fullName: { type: String, default: "" },
-  email: { type: String, default: "guest@example.com" },
+  displayName: { type: String, default: "" },
+  bio: { type: String, default: "" },
+
+  // 9. Security & Privacy
+  twoFactorEnabled: { type: Boolean, default: false },
   twoFactorAuth: { type: Boolean, default: false },
+  sessionTimeout: { type: String, default: "24h" },
+  showEmailOnProfile: { type: Boolean, default: false },
+  allowTelemetry: { type: Boolean, default: true },
 
-  // Privacy & Security
-  dataEncryption: { type: Boolean, default: true },
-  privateProjects: { type: Boolean, default: true },
-  publicProfile: { type: Boolean, default: false },
-  allowAnalytics: { type: Boolean, default: true },
-  cookiePreferences: { type: String, default: "Strict" },
-  accountRecoveryEmail: { type: String, default: "" },
-
-  // Integrations
-  openAiApiKey: { type: String, default: "" },
-  geminiApiKey: { type: String, default: "" },
-  claudeApiKey: { type: String, default: "" },
-  huggingFaceToken: { type: String, default: "" },
-  discordWebhook: { type: String, default: "" },
-  slackWebhook: { type: String, default: "" },
-  googleConnected: { type: Boolean, default: false },
-  githubConnected: { type: Boolean, default: false },
-  gitlabConnected: { type: Boolean, default: false },
-  bitbucketConnected: { type: Boolean, default: false },
-  googleDriveConnected: { type: Boolean, default: false },
-  oneDriveConnected: { type: Boolean, default: false },
-  dropboxConnected: { type: Boolean, default: false },
-
-  // Notifications
+  // 10. Notifications
   emailNotifications: { type: Boolean, default: true },
-  pushNotifications: { type: Boolean, default: false },
+  pushNotifications: { type: Boolean, default: true },
+  marketingEmails: { type: Boolean, default: false },
   desktopNotifications: { type: Boolean, default: true },
-  aiCompletionAlerts: { type: Boolean, default: true },
-  sharedProjectAlerts: { type: Boolean, default: true },
-  loginAlerts: { type: Boolean, default: true },
-  systemUpdates: { type: Boolean, default: true },
-  weeklySummary: { type: Boolean, default: false },
-  soundEffects: { type: Boolean, default: false },
+  systemAlerts: { type: Boolean, default: true },
+  securityAlerts: { type: Boolean, default: true },
 
-  // Storage
-  automaticBackup: { type: Boolean, default: true },
-  backupFrequency: { type: String, default: "Daily" },
+  // 11. Keyboard Shortcuts (Keybindings)
+  keymapMode: { type: String, default: "VS Code" },
+  enableCustomKeybindings: { type: Boolean, default: false },
 
-  // Advanced
+  // 12. Appearance
+  appTheme: { type: String, default: "Dark" },
+  accentColor: { type: String, default: "Blue" },
+  animationsEnabled: { type: Boolean, default: true },
+  compactMode: { type: Boolean, default: false },
+
+  // 13. Usage & Limits
+  showUsageStats: { type: Boolean, default: true },
+  overageAlerts: { type: Boolean, default: true },
+
+  // 14. Help & Support
+  showTooltips: { type: Boolean, default: true },
+
+  // 15. Advanced
   developerMode: { type: Boolean, default: false },
-  experimentalFeatures: { type: Boolean, default: false },
   hardwareAcceleration: { type: Boolean, default: true },
-  gpuRendering: { type: Boolean, default: true },
-  memoryLimit: { type: String, default: "4GB" },
-  executionTimeout: { type: String, default: "30s" },
-  defaultShell: { type: String, default: "bash" },
-  proxyConfiguration: { type: String, default: "" },
-  apiEndpoint: { type: String, default: "Default" },
-  debugMode: { type: Boolean, default: false },
-  errorLogging: { type: Boolean, default: true },
+
 }, { timestamps: true });
 
 module.exports = mongoose.model('UserSettings', userSettingsSchema);

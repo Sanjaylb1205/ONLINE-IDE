@@ -68,6 +68,22 @@ router.delete('/conversations/:id', verifyAuth, async (req, res) => {
   }
 });
 
+// 5. Clear all AI history for a user
+router.delete('/history/clear', verifyAuth, async (req, res) => {
+  try {
+    const conversations = await Conversation.find({ userId: req.user._id });
+    const conversationIds = conversations.map(c => c._id);
+    
+    await Message.deleteMany({ conversationId: { $in: conversationIds } });
+    await Conversation.deleteMany({ userId: req.user._id });
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error clearing AI history:', err);
+    res.status(500).json({ error: 'Server error while clearing AI history' });
+  }
+});
+
 // 5. Rename a conversation
 router.put('/conversations/:id', verifyAuth, async (req, res) => {
   try {

@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import MonacoEditor from "@monaco-editor/react";
+import { SettingsContext } from "../context/SettingsContext";
 import { apiFetch } from "../utils/apifetch";
 import {
   SESSION_STORAGE_SHARELINKS_KEY,
@@ -40,6 +41,8 @@ const CodeEditor = ({
   const codeStorageKey = `__${shareIdData || language}Code__`;
   const outputStorageKey = `__${shareIdData || language}Output__`;
   const inputStorageKey = `__${shareIdData || language}Input__`;
+  
+  const { settings } = useContext(SettingsContext);
 
   const [code, setCode] = useState(
     sessionStorage.getItem(codeStorageKey) || ""
@@ -1013,7 +1016,7 @@ const CodeEditor = ({
     });
 
     if (!response.ok) {
-      throw new Error("Failed to fetch run count");
+      console.error("Failed to fetch run count");
     }
   };
 
@@ -1039,7 +1042,7 @@ const CodeEditor = ({
     );
 
     if (!response.ok) {
-      throw new Error("Failed to send request");
+      console.error("Failed to send request");
     }
   };
 
@@ -1387,6 +1390,7 @@ const CodeEditor = ({
           : "Generate",
       disabled:
         isDownloadBtnPressed || isRefactorBtnPressed || isGenerateBtnPressed,
+      hidden: settings ? (settings.aiEnabled === false || settings.aiCodeGeneration === false) : false,
     },
     {
       action: refactorCode,
@@ -1410,6 +1414,7 @@ const CodeEditor = ({
         isDownloadBtnPressed ||
         isGenerateBtnPressed ||
         isRefactorBtnPressed,
+      hidden: settings ? (settings.aiEnabled === false || settings.aiRefactorCode === false) : false,
     },
     {
       action: shareLink,
@@ -1436,6 +1441,7 @@ const CodeEditor = ({
             onActionClick={handleFastActionClick}
             hasError={output && (output.toLowerCase().includes('error') || output.toLowerCase().includes('exception') || output.toLowerCase().includes('traceback'))}
             isCodeEmpty={code.trim().length === 0}
+            settings={settings}
           />
         </div>
       </div>
@@ -1512,28 +1518,32 @@ const CodeEditor = ({
           height="350px"
           theme={isDarkMode ? "vs-dark" : "vs-light"}
           options={{
-            minimap: { enabled: false },
+            minimap: { enabled: settings ? settings.minimap : false },
             matchBrackets: "always",
-            fontFamily: "Source Code Pro",
+            fontFamily: settings ? settings.fontFamily : "Source Code Pro",
             renderValidationDecorations: "on",
             scrollbar: { vertical: "visible", horizontal: "visible" },
             fontWeight: "bold",
-            formatOnPaste: true,
+            formatOnPaste: settings ? settings.formatOnSave : true,
             semanticHighlighting: true,
-            folding: !deviceType.includes("mobile"),
-            cursorBlinking: "smooth",
+            folding: settings ? settings.codeFolding : !deviceType.includes("mobile"),
+            cursorBlinking: settings ? (settings.cursorBlinking ? "blink" : "solid") : "smooth",
             cursorSmoothCaretAnimation: true,
-            cursorStyle: "line",
-            fontSize: parseInt(localStorage.getItem('editor_fontSize')) || fontSizeMap[deviceType],
-            tabSize: parseInt(localStorage.getItem('editor_tabSize')) || 2,
-            lineNumbers: localStorage.getItem('editor_lineNumbers') === 'false' ? 'off' : 'on',
+            cursorStyle: settings ? settings.cursorStyle.toLowerCase() : "line",
+            fontSize: settings ? parseInt(settings.fontSize) : parseInt(localStorage.getItem('editor_fontSize')) || fontSizeMap[deviceType],
+            tabSize: settings ? parseInt(settings.tabSize) : parseInt(localStorage.getItem('editor_tabSize')) || 2,
+            lineNumbers: settings ? (settings.lineNumbers ? 'on' : 'off') : localStorage.getItem('editor_lineNumbers') === 'false' ? 'off' : 'on',
+            wordWrap: settings ? (settings.wordWrap ? 'on' : 'off') : 'off',
+            autoIndent: settings ? (settings.autoIndentation ? "advanced" : "none") : "advanced",
+            autoClosingBrackets: settings ? (settings.autoClosingBrackets ? "always" : "never") : "always",
+            autoClosingQuotes: settings ? (settings.autoClosingQuotes ? "always" : "never") : "always",
             readOnly: isEditorReadOnly,
             scrollBeyondLastLine: true,
           }}
         />
       </div>
       <div className="mt-4 flex flex-wrap justify-center gap-4">
-        {buttonsConfig.map(
+        {buttonsConfig.filter(btn => !btn.hidden).map(
           ({ action, bgColor, icon, text, disabled }, index) => (
             <button
               key={index}

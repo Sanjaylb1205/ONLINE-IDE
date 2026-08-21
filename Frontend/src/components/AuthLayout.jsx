@@ -1,4 +1,5 @@
 import React from "react";
+import { FaLaptopCode } from "react-icons/fa6";
 
 const AuthLayout = ({ children }) => {
   return (
@@ -74,31 +75,11 @@ const AuthLayout = ({ children }) => {
       </div>
 
       {/* Main Glass Card */}
-      <div className="w-full max-w-[1040px] bg-white rounded-[28px] shadow-[0_20px_60px_-15px_rgba(37,99,235,0.12)] border border-blue-50 overflow-hidden relative z-10 flex flex-col lg:flex-row items-stretch my-auto">
-        {/* Left Column: 3D Laptop Illustration */}
-        <div className="w-full lg:w-[48%] bg-gradient-to-b from-[#eff6ff] via-[#dbeafe]/60 to-[#fffbeb] p-6 sm:p-10 flex flex-col items-center justify-center relative overflow-hidden min-h-[300px] lg:min-h-[520px]">
-          {/* Soft backdrop radial glow */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(219,234,254,0.9)_0%,_transparent_70%)] pointer-events-none" />
-
-          {/* Floating </> Badge near Laptop */}
-          <div className="absolute top-10 left-8 sm:top-14 sm:left-10 z-20 animate-pulse">
-            <div className="w-14 h-14 rounded-2xl bg-white shadow-[0_12px_30px_rgba(37,99,235,0.18)] border border-blue-100 flex items-center justify-center text-blue-600 font-mono font-extrabold text-2xl -rotate-12">
-              {"</>"}
-            </div>
-          </div>
-
-          {/* Laptop 3D Image */}
-          <div className="relative z-10 w-full max-w-[380px] transform hover:scale-[1.02] transition-transform duration-500 ease-out flex justify-center items-center">
-            <img
-              src="/laptop_purple_illustration.jpg"
-              alt="Code Editor Laptop"
-              className="w-full h-auto object-contain drop-shadow-[0_20px_35px_rgba(37,99,235,0.22)]"
-            />
-          </div>
-        </div>
-
-        {/* Right Column: Form Container */}
-        <div className="w-full lg:w-[52%] p-6 sm:p-10 md:p-12 flex flex-col justify-center bg-white">
+      <div className="w-full max-w-md bg-white/90 backdrop-blur-xl rounded-[28px] shadow-[0_20px_60px_-15px_rgba(37,99,235,0.15)] border border-white/50 overflow-hidden relative z-10 flex flex-col items-stretch my-auto">
+        {/* Form Container */}
+        <div className="w-full p-8 sm:p-12 flex flex-col justify-center relative">
+           {/* Subtle background highlight for the form */}
+           <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-blue-50/50 to-transparent pointer-events-none" />
           {children}
         </div>
       </div>
