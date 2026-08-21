@@ -122,3 +122,24 @@ egg-info/
 
 # Vercel
 vercel.json
+
+# Compilation artifacts
+*.exe
+*.exp
+*.lib
+*.pdb
+*.dll
+*.o
+*.obj
+
+# Temp and test files
+Backend/TempFile/*
+!Backend/TempFile/.env.example
+!Backend/TempFile/templates/
+test_cs2/
+test_asm/
+test_asm2/
+fast.*
+test.*
+Backend/Login/test_*.js
+Backend/Login/test_*.c
