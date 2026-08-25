@@ -142,6 +142,11 @@ const Header = ({ isDarkMode, toggleTheme }) => {
         setUsername("");
         location.reload();
       }
+    } catch (error) {
+      console.error("Failed to fetch user data:", error);
+      clearAuthState();
+      setIsLoggedIn(false);
+      setUsername("");
     } finally {
       setLoading(false);
     }

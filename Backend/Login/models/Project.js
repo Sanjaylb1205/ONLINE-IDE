@@ -12,18 +12,32 @@ const projectSchema = new mongoose.Schema({
         trim: true,
         maxlength: 100
     },
+    description: {
+        type: String,
+        trim: true,
+        default: ""
+    },
     language: {
         type: String,
-        required: true,
+        required: false,
     },
     code: {
         type: String,
-        required: true,
+        required: false,
     },
     folderId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Folder',
         default: null
+    },
+    status: {
+        type: String,
+        enum: ['ACTIVE', 'ARCHIVED'],
+        default: 'ACTIVE'
+    },
+    isWorkspace: {
+        type: Boolean,
+        default: true
     }
 }, { timestamps: true });
 

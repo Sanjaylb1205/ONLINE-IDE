@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { BiCodeBlock } from "react-icons/bi";
-import { FiSearch, FiPlay, FiShare2, FiTrash2, FiClock, FiEdit2 } from "react-icons/fi";
+import { FiSearch, FiPlay, FiShare2, FiTrash2, FiClock, FiEdit2, FiCopy, FiArchive } from "react-icons/fi";
 import { SiPython, SiJavascript, SiCplusplus, SiRust, SiHtml5, SiC, SiGo, SiSwift, SiRuby, SiTypescript, SiMongodb } from "react-icons/si";
-import { FaCss3Alt } from "react-icons/fa6";
+import { FaCss3Alt, FaUsers } from "react-icons/fa6";
 import { FaJava } from "react-icons/fa";
 import { apiFetch } from "../utils/apifetch";
 import { BACKEND_API_URL, LOCAL_STORAGE_TOKEN_KEY, TEMP_SHARE_API_URL } from "../utils/constants";
@@ -24,11 +24,13 @@ const languageIcons = {
   swift: <SiSwift className="text-blue-500" />,
   ruby: <SiRuby className="text-red-500" />,
   typescript: <SiTypescript className="text-blue-500" />,
-  mongodb: <SiMongodb className="text-green-500" />
+  mongodb: <SiMongodb className="text-green-500" />,
+  workspace: <BiCodeBlock className="text-indigo-500" />
 };
 
 const MyCodes = () => {
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("ACTIVE");
   const [codes, setCodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -57,10 +59,14 @@ const MyCodes = () => {
   };
 
   const handleOpenCode = (code) => {
-    sessionStorage.setItem(`__${code.language}Code__`, code.code);
-    sessionStorage.setItem(`__${code.language}ProjectId__`, code._id);
-    sessionStorage.setItem(`__${code.language}ProjectTitle__`, code.title);
-    navigate(`/${code.language}`);
+    if (code.isWorkspace) {
+        navigate(`/project/${code._id}`);
+    } else {
+        sessionStorage.setItem(`__${code.language}Code__`, code.code);
+        sessionStorage.setItem(`__${code.language}ProjectId__`, code._id);
+        sessionStorage.setItem(`__${code.language}ProjectTitle__`, code.title);
+        navigate(`/${code.language}`);
+    }
   };
 
   const handleRename = async (code) => {
@@ -86,6 +92,30 @@ const MyCodes = () => {
       if (response.ok) {
         fetchCodes();
       }
+    }
+  };
+
+  const handleDuplicate = async (code) => {
+    const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
+    const response = await apiFetch(`${BACKEND_API_URL}/api/projects/${code._id}/duplicate`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (response.ok) {
+      Swal.fire("Success", "Project duplicated successfully.", "success");
+      fetchCodes();
+    }
+  };
+
+  const handleArchive = async (code) => {
+    const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
+    const response = await apiFetch(`${BACKEND_API_URL}/api/projects/${code._id}/archive`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (response.ok) {
+      Swal.fire("Success", `Project ${code.status === 'ARCHIVED' ? 'unarchived' : 'archived'} successfully.`, "success");
+      fetchCodes();
     }
   };
 
@@ -119,6 +149,10 @@ const MyCodes = () => {
   };
 
   const handleShare = async (code) => {
+    if (code.isWorkspace) {
+        Swal.fire("Notice", "Sharing full workspaces is not supported yet.", "info");
+        return;
+    }
     const swal = await getSwal();
     const { default: ShareLinkModal } = await import("../utils/ShareLinkModal.js");
 
@@ -222,8 +256,9 @@ const MyCodes = () => {
   };
 
   const filteredCodes = codes.filter(code => 
-    code.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    code.language.toLowerCase().includes(searchQuery.toLowerCase())
+    (code.status || 'ACTIVE') === filterStatus &&
+    (code.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (code.language || '').toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   return (
@@ -234,20 +269,36 @@ const MyCodes = () => {
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex items-center space-x-3">
             <BiCodeBlock className="text-blue-500" />
-            <span>My Codes</span>
+            <span>My Projects</span>
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Manage your saved snippets and projects.</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">Manage your saved workspaces and code snippets.</p>
         </div>
         
-        <div className="relative w-full md:w-64">
-          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input 
-            type="text" 
-            placeholder="Search codes..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-800 dark:text-white shadow-sm"
-          />
+        <div className="flex flex-col md:flex-row gap-4 w-full md:w-auto">
+            <div className="flex bg-gray-100 dark:bg-[#001124] p-1 rounded-xl">
+                <button 
+                    onClick={() => setFilterStatus("ACTIVE")}
+                    className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${filterStatus === 'ACTIVE' ? 'bg-white dark:bg-blue-600 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
+                >
+                    Active
+                </button>
+                <button 
+                    onClick={() => setFilterStatus("ARCHIVED")}
+                    className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${filterStatus === 'ARCHIVED' ? 'bg-white dark:bg-blue-600 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
+                >
+                    Archived
+                </button>
+            </div>
+            <div className="relative w-full md:w-64">
+                <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                    type="text" 
+                    placeholder="Search projects..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#001124] border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-gray-800 dark:text-white shadow-sm"
+                />
+            </div>
         </div>
       </div>
 
@@ -257,9 +308,9 @@ const MyCodes = () => {
             <thead>
               <tr className="border-b border-gray-200 dark:border-white/5 bg-gray-50/50 dark:bg-black/10">
                 <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300">Name</th>
-                <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300">Language</th>
+                <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300">Type</th>
+                <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300">Members</th>
                 <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300">Last Modified</th>
-                <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300">Status</th>
                 <th className="py-4 px-6 text-sm font-semibold text-gray-600 dark:text-gray-300 text-right">Actions</th>
               </tr>
             </thead>
@@ -274,12 +325,19 @@ const MyCodes = () => {
                     <td className="py-4 px-6">
                       <div className="font-medium text-gray-900 dark:text-white group-hover:text-blue-500 transition-colors cursor-pointer" onClick={() => handleOpenCode(code)}>
                         {code.title}
+                        {code.description && <p className="text-xs text-gray-500 mt-1 font-normal">{code.description}</p>}
                       </div>
                     </td>
                     <td className="py-4 px-6">
                       <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-300 text-sm capitalize">
-                        {languageIcons[code.language] || <BiCodeBlock />}
-                        <span>{code.language}</span>
+                        {code.isWorkspace ? languageIcons.workspace : (languageIcons[code.language] || <BiCodeBlock />)}
+                        <span>{code.isWorkspace ? "Workspace" : code.language}</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-300 text-sm">
+                        <FaUsers />
+                        <span>{code.members?.length || 1}</span>
                       </div>
                     </td>
                     <td className="py-4 px-6">
@@ -288,16 +346,13 @@ const MyCodes = () => {
                         <span>{formatDistanceToNow(new Date(code.updatedAt), { addSuffix: true })}</span>
                       </div>
                     </td>
-                    <td className="py-4 px-6">
-                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300">
-                        Private
-                      </span>
-                    </td>
                     <td className="py-4 px-6 text-right">
                       <div className="flex items-center justify-end space-x-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => handleOpenCode(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Open in Editor"><FiPlay /></button>
+                        <button onClick={() => handleOpenCode(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Open"><FiPlay /></button>
                         <button onClick={() => handleRename(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Rename"><FiEdit2 /></button>
-                        <button onClick={() => handleShare(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Share"><FiShare2 /></button>
+                        <button onClick={() => handleDuplicate(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Duplicate"><FiCopy /></button>
+                        {!code.isWorkspace && <button onClick={() => handleShare(code)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" title="Share"><FiShare2 /></button>}
+                        <button onClick={() => handleArchive(code)} className="p-2 text-gray-400 hover:text-yellow-500 transition-colors" title={code.status === 'ARCHIVED' ? 'Unarchive' : 'Archive'}><FiArchive /></button>
                         <button onClick={() => handleDelete(code._id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors" title="Delete"><FiTrash2 /></button>
                       </div>
                     </td>
@@ -306,7 +361,7 @@ const MyCodes = () => {
               ) : (
                 <tr>
                   <td colSpan="5" className="py-12 text-center text-gray-500 dark:text-gray-400">
-                    {searchQuery ? `No codes found matching "${searchQuery}"` : "No saved codes yet."}
+                    {searchQuery ? `No projects found matching "${searchQuery}"` : "No saved projects yet."}
                   </td>
                 </tr>
               )}

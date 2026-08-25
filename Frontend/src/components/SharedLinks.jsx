@@ -78,10 +78,8 @@ const SharedLinks = () => {
         );
         setSharedLinks(reversedLinks);
       }
-    } catch {
-      const Swal = await getSwal();
-
-      Swal.fire("Error", "Error fetching shared links.", "error");
+    } catch (error) {
+      console.error("Error fetching shared links:", error);
     }
   };
 
