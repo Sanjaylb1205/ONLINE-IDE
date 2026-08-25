@@ -46,6 +46,7 @@ const Accounts = lazy(() => import("../pages/Accounts"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 const NavigationLinks = lazy(() => import("../components/NavigationLinks"));
 const CodeEditor = lazy(() => import("../components/CodeEditor"));
+const WorkspaceEditor = lazy(() => import("../components/WorkspaceEditor"));
 const ShareEditor = lazy(() => import("../components/ShareEditor"));
 const PlaceholderPage = lazy(() => import("../pages/PlaceholderPage"));
 const Settings = lazy(() => import("../pages/Settings"));
@@ -279,6 +280,12 @@ const EditorRoutes = ({ isDarkMode }) => (
         path="/:shareId"
         element={
           <LazyRoute element={<ShareEditor isDarkMode={isDarkMode} />} />
+        }
+      />
+      <Route
+        path="/project/:id"
+        element={
+          <LazyRoute element={<ProtectedRoute element={<WorkspaceEditor isDarkMode={isDarkMode} />} />} />
         }
       />
       {languages.map(({ path, language, icon, getSample }) => (
