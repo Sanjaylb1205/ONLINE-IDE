@@ -54,6 +54,19 @@ An online IDE with secure login functionality that allows users to run code, gen
 - **[json](https://docs.python.org/3/library/json.html)**: A built-in Python module for encoding and decoding JSON data, used for parsing request bodies and serializing responses.
 - **[urllib.parse](https://docs.python.org/3/library/urllib.parse.html)**: A built-in Python module for parsing URLs and percent‑encoding special characters, used to safely construct Redis connection strings.
 
+## Project Structure
+
+```text
+ONLINE-IDE/
+├── Backend/
+│   ├── Genai/           # AI features (Python/Flask)
+│   ├── Login/           # Authentication (Node.js/Express)
+│   └── TempFile/        # Code execution & file handling (Python/Flask)
+├── Frontend/            # User Interface (React/Vite)
+├── LICENSE
+└── README.md
+```
+
 ## How to Set Up and Use
 
 To set up and run:
