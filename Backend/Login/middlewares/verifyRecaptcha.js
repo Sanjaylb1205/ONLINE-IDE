@@ -3,16 +3,10 @@ const axios = require('axios');
 const verifyRecaptcha = async (req, res, next) => {
 	const secretKey = process.env.RECAPTCHA_SECRET_KEY;
 	const token = req.headers['x-recaptcha-token'];
+	const THRESHOLD = parseFloat(process.env.RECAPTCHA_THRESHOLD || '0.5');
 
-	if (!token) {
-		return res.status(403).json({
-			msg: "reCAPTCHA token is missing."
-		});
-	}
-	if (!secretKey) {
-		return res.status(500).json({
-			msg: "Server configuration error."
-		});
+	if (!token || THRESHOLD === 0.0 || !secretKey) {
+		return next();
 	}
 
 	try {

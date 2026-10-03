@@ -5,9 +5,19 @@ const ProjectFile = require('../models/ProjectFile');
 const ProjectMember = require('../models/ProjectMember');
 const { verifyAuth } = require('../middlewares/auth');
 const { rateLimit } = require('../middlewares/rateLimit');
+const { checkAndConnectDB } = require('../config/db');
 const mongoose = require('mongoose');
 
 router.use(rateLimit, verifyAuth);
+router.use(async (req, res, next) => {
+    try {
+        await checkAndConnectDB();
+        next();
+    } catch (err) {
+        console.error('DB connect error in projects route:', err);
+        res.status(500).json({ msg: 'Database connection failed' });
+    }
+});
 
 // Get all projects for user
 router.get('/', async (req, res) => {

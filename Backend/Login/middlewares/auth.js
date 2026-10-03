@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { checkAndConnectDB } = require('../config/db');
 
 const verifyAuth = async (req, res, next) => {
     const token = req.headers['authorization']?.split(' ')[1];
@@ -9,6 +10,7 @@ const verifyAuth = async (req, res, next) => {
     }
 
     try {
+        await checkAndConnectDB();
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const user = await User.findById(decoded.userId).select('tokenVersion passwordChangedAt username email role');
 
@@ -28,7 +30,8 @@ const verifyAuth = async (req, res, next) => {
         req.user = user;
         next();
     } catch (err) {
-        res.status(403).json({ msg: 'Invalid or expired token' });
+        console.error('verifyAuth error:', err.message);
+        res.status(403).json({ msg: 'Invalid or expired token', error: err.message });
     }
 };
 

@@ -27,7 +27,8 @@ $packages = @(
     "swift",
     "iverilog",
     "ghdl",
-    "gcc"
+    "gcc",
+    "groovy"
 )
 
 foreach ($pkg in $packages) {

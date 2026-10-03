@@ -10,6 +10,7 @@ import {
   TEMP_SHARE_API_URL,
   GENAI_API_URL,
   BACKEND_API_URL,
+  getPublicShareUrl,
 } from "../utils/constants";
 import { FaSpinner, FaGolang } from "react-icons/fa6";
 import { IoLogoPython, IoHardwareChipOutline } from "react-icons/io5";
@@ -288,7 +289,7 @@ const ShareEditor = ({ isDarkMode }) => {
   const handleCopyLink = async () => {
     if (!loading) {
       try {
-        const shareLink = new URL(`${window.location.origin}/${shareId}`);
+        const shareLink = getPublicShareUrl(shareId);
         await navigator.clipboard.writeText(shareLink.toString());
       } catch (err) {
         const Swal = await getSwal();

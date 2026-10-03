@@ -1,6 +1,35 @@
-export const BACKEND_API_URL = import.meta.env.VITE_BACKEND_API_URL;
-export const GENAI_API_URL = import.meta.env.VITE_GEMINI_API_URL;
-export const TEMP_SHARE_API_URL = import.meta.env.VITE_TEMP_SHARE_URL;
+export const BACKEND_API_URL = import.meta.env.VITE_BACKEND_API_URL || "http://localhost:5000";
+export const GENAI_API_URL = import.meta.env.VITE_GEMINI_API_URL || "http://localhost:5001";
+export const TEMP_SHARE_API_URL = import.meta.env.VITE_TEMP_SHARE_URL || "http://localhost:5002";
+export const PUBLIC_APP_URL = (import.meta.env.VITE_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+
+/**
+ * Returns the base URL for public share links.
+ * 
+ * - In PRODUCTION: strictly uses VITE_PUBLIC_APP_URL from environment variables
+ *   (e.g., https://YOUR-PRODUCTION-DOMAIN.com).
+ *   Never generates localhost, 127.0.0.1, internal IP addresses, or temporary quick tunnels.
+ * 
+ * - In DEVELOPMENT: falls back to window.location.origin (e.g., http://localhost:5173)
+ *   unless VITE_PUBLIC_APP_URL is set.
+ */
+export const getShareBaseUrl = () => {
+  if (PUBLIC_APP_URL && !PUBLIC_APP_URL.includes("trycloudflare.com")) {
+    return PUBLIC_APP_URL;
+  }
+  if (typeof window !== "undefined" && window.location?.origin) {
+    const origin = window.location.origin;
+    if (!origin.includes("trycloudflare.com")) {
+      return origin;
+    }
+  }
+  return PUBLIC_APP_URL || (typeof window !== "undefined" ? window.location?.origin : "");
+};
+
+export const getPublicShareUrl = (shareId) => {
+  const base = getShareBaseUrl();
+  return `${base}/${shareId}`;
+};
 
 export const LOCAL_STORAGE_USERNAME_KEY = '__username__';
 export const LOCAL_STORAGE_TOKEN_KEY = '__token__';

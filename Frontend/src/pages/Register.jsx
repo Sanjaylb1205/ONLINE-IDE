@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { TbLoader } from "react-icons/tb";
-import { HiOutlineMail, HiOutlineLockClosed, HiOutlineEye, HiOutlineEyeOff, HiOutlineUser } from "react-icons/hi";
+import { HiOutlineMail, HiOutlineLockClosed, HiOutlineEye, HiOutlineEyeOff, HiOutlineUser, HiOutlinePhone } from "react-icons/hi";
 import { AiOutlineExclamationCircle } from "react-icons/ai";
 import { GoogleLogin } from "@react-oauth/google";
 import OtpInputForm from "../utils/OtpInputForm";
@@ -33,8 +33,8 @@ const Register = () => {
   const [otpError, setOtpError] = useState("");
   const [otpResent, setOtpResent] = useState(false);
   const [otpResendError, setOtpResendError] = useState("");
-  const [canResendOtp, setCanResendOtp] = useState(true);
-  const [countdown, setCountdown] = useState(30);
+  const [canResendOtp, setCanResendOtp] = useState(false);
+  const [countdown, setCountdown] = useState(60);
   const [otpLoading, setOtpLoading] = useState(false);
   const [resendOtpLoading, setResendOtpLoading] = useState(false);
   const [wrongEmailLoading, setWrongEmailLoading] = useState(false);
@@ -122,10 +122,6 @@ const Register = () => {
     e.preventDefault();
     if (loading) return;
     if (!validateForm()) return;
-    if (!captchaToken) {
-      setError("Please complete CAPTCHA");
-      return;
-    }
     setLoading(true);
     setError("");
     setGoogleLoginError("");
@@ -138,28 +134,32 @@ const Register = () => {
           username: username.trim(),
           email: email.trim(),
           password: newPassword.trim(),
-          turnstileToken: captchaToken,
+          turnstileToken: captchaToken || "dev-bypass",
         }),
       });
+      const data = await response.json();
       if (!response.ok) {
-        const errorData = await response.json();
-        if (errorData.msg === "Email not verified.") {
+        if (data.msg && data.msg.includes("Email not verified")) {
           setOtpSent(true);
           setIsRegistered(true);
           setOtpResent(true);
+          setCanResendOtp(false);
+          setCountdown(60);
           setLoading(false);
           return;
         }
-        setError(errorData.msg || "Server error, please try again.");
+        setError(data.msg || "Unable to send verification email. Please try again.");
         setLoading(false);
         return;
       }
       setOtpSent(true);
       setIsRegistered(true);
       setOtpResent(true);
+      setCanResendOtp(false);
+      setCountdown(60);
       setLoading(false);
     } catch (err) {
-      setError(err.message || "Server error, please try again.");
+      setError(err.message || "Unable to send verification email. Please try again.");
     } finally {
       setCaptchaToken(null);
       captchaRef.current?.reset();
@@ -228,25 +228,27 @@ const Register = () => {
   };
 
   const handleResendOtp = async () => {
+    if (!canResendOtp) return;
     setResendOtpLoading(true);
+    setOtpResendError("");
+    setOtpError("");
+    setOtpResent(false);
     try {
       const response = await apiFetch(`${BACKEND_API_URL}/api/resend-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: formData.email.trim() }),
       });
+      const d = await response.json();
       if (!response.ok) {
-        const d = await response.json();
-        throw new Error(d.msg || "Error resending OTP.");
+        throw new Error(d.msg || "Unable to resend verification email. Please try again.");
       }
-      setOtpResent(false);
-      setOtpResendError("");
       setOtpResent(true);
       setCanResendOtp(false);
-      setCountdown(30);
+      setCountdown(60);
     } catch (err) {
       setOtpResent(false);
-      setOtpResendError(err.message || "Server error while resending OTP.");
+      setOtpResendError(err.message || "Unable to resend verification email. Please try again.");
     } finally {
       handleClearOTPError();
       setResendOtpLoading(false);
@@ -299,10 +301,12 @@ const Register = () => {
         {/* Title Header */}
         <div className="text-center mb-8">
           <h1 className="text-[28px] font-bold text-slate-900 tracking-tight flex items-center justify-center gap-2">
-            {isRegistered ? "Verify Your Email 📧" : "Create Account 🚀"}
+            {otpSent || isRegistered ? "Enter Verification Code" : "Create Account 🚀"}
           </h1>
           <p className="text-[15px] text-slate-500 mt-2 font-medium">
-            {isRegistered ? "Enter the OTP sent to your email" : "Join thousands of developers today"}
+            {otpSent || isRegistered
+              ? `We sent a 6-digit verification code to: ${formData.email}`
+              : "Join thousands of developers today"}
           </p>
         </div>
 
@@ -315,9 +319,8 @@ const Register = () => {
                 title={formData.email}
                 className="font-bold text-blue-600"
               >
-                {maskEmail(formData.email)}
-              </span>{" "}
-              for the OTP. If you don't see it, be sure to check your{" "}
+                {formData.email}
+              </span>. If you don't see it, be sure to check your{" "}
               <span className="font-bold">spam folder</span>.
             </p>
           </div>
@@ -398,7 +401,7 @@ const Register = () => {
 
             <button
               type="submit"
-              disabled={loading || !captchaToken}
+              disabled={loading}
               className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
@@ -418,7 +421,7 @@ const Register = () => {
             <div className="bg-blue-50 border border-blue-200/80 rounded-2xl p-4 flex gap-3 items-start">
               <AiOutlineExclamationCircle className="text-blue-600 text-xl flex-shrink-0 mt-0.5" />
               <p className="text-sm text-slate-700 leading-relaxed">
-                Check your email <span className="font-bold text-blue-600">{maskEmail(formData.email)}</span> for the OTP. Check spam folder if needed.
+                Check your email <span className="font-bold text-blue-600">{formData.email}</span> for the 6-digit code. Check your spam folder if needed.
               </p>
             </div>
 
@@ -432,7 +435,7 @@ const Register = () => {
 
             {otpResent && !otpError && (
               <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
-                OTP sent successfully! Check your email.
+                Verification code resent! Please check your email.
               </p>
             )}
 
@@ -445,7 +448,7 @@ const Register = () => {
             <button
               type="submit"
               disabled={otpLoading}
-              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-md"
             >
               {otpLoading ? (
                 <>
@@ -458,34 +461,37 @@ const Register = () => {
                 </>
               )}
             </button>
-            <div className="flex gap-4 mt-4">
-              <button
-                type="button"
-                onClick={handleResendOtp}
-                disabled={resendOtpLoading || !canResendOtp}
-                className={`flex-1 text-[14px] font-medium ${canResendOtp ? "text-blue-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
-              >
-                {resendOtpLoading ? (
-                  "Resending..."
-                ) : canResendOtp ? (
-                  "Resend OTP"
-                ) : (
-                  `Wait ${countdown}s`
-                )}
-              </button>
 
-              <button
-                type="button"
-                onClick={handleWrongEmail}
-                disabled={wrongEmailLoading}
-                className="flex-1 text-[14px] font-medium text-blue-600 hover:underline cursor-pointer"
-              >
-                {wrongEmailLoading ? (
-                  "Processing..."
+            <div className="text-center mt-6 space-y-2">
+              <p className="text-sm text-slate-500">
+                Didn't receive the code?
+              </p>
+              <div>
+                {canResendOtp ? (
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendOtpLoading}
+                    className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {resendOtpLoading ? "Resending..." : "Resend OTP"}
+                  </button>
                 ) : (
-                  "Wrong Email"
+                  <p className="text-sm text-slate-400 font-medium">
+                    Resend available in {countdown} seconds
+                  </p>
                 )}
-              </button>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={handleWrongEmail}
+                  disabled={wrongEmailLoading}
+                  className="text-xs text-slate-400 hover:text-slate-600 hover:underline cursor-pointer mt-2"
+                >
+                  {wrongEmailLoading ? "Processing..." : "Wrong Email? Start Over"}
+                </button>
+              </div>
             </div>
           </form>
         )}

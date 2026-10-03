@@ -2,239 +2,334 @@ import { useState, useContext, useEffect, useMemo } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ThemeContext } from "../context/ThemeProvider";
 import { SettingsContext } from "../context/SettingsContext";
-import { 
-  FiSettings, FiCode, FiUser, FiShield, FiBell, FiDatabase, 
-  FiCommand, FiLink, FiMonitor, FiRefreshCw, FiAlertCircle, FiSearch, FiHelpCircle, FiFile, FiShare2, FiActivity
-} from "react-icons/fi";
-import { BiWrench } from "react-icons/bi";
-import { GiBrain } from "react-icons/gi";
-import { LOCAL_STORAGE_USERNAME_KEY, LOCAL_STORAGE_TOKEN_KEY, BACKEND_API_URL } from "../utils/constants";
-import GeneralSettings from "../components/Settings/GeneralSettings";
+import { FiRefreshCw, FiSearch, FiCheck, FiSave, FiAlertCircle } from "react-icons/fi";
+
+import AccountSettings from "../components/Settings/AccountSettings";
+import AppearanceSettings from "../components/Settings/AppearanceSettings";
 import EditorSettings from "../components/Settings/EditorSettings";
 import ExecutionSettings from "../components/Settings/ExecutionSettings";
-import LanguageSettings from "../components/Settings/LanguageSettings";
 import AISettings from "../components/Settings/AISettings";
-import ProjectSettings from "../components/Settings/ProjectSettings";
 import SharingSettings from "../components/Settings/SharingSettings";
-import AccountSettings from "../components/Settings/AccountSettings";
 import SecuritySettings from "../components/Settings/SecuritySettings";
 import NotificationSettings from "../components/Settings/NotificationSettings";
 import KeybindingSettings from "../components/Settings/KeybindingSettings";
-import AppearanceSettings from "../components/Settings/AppearanceSettings";
-import UsageSettings from "../components/Settings/UsageSettings";
+import LanguageSettings from "../components/Settings/LanguageSettings";
+import StorageSettings from "../components/Settings/StorageSettings";
 import HelpSettings from "../components/Settings/HelpSettings";
-import AdvancedSettings from "../components/Settings/AdvancedSettings";
 
 const TABS = [
-  { id: "general", name: "General", icon: <FiSettings /> },
-  { id: "editor", name: "Editor", icon: <FiCode /> },
-  { id: "execution", name: "Code Execution", icon: <FiMonitor /> },
-  { id: "languages", name: "Languages", icon: <BiWrench /> },
-  { id: "ai", name: "AI Assistant", icon: <GiBrain /> },
-  { id: "projects", name: "Files & Projects", icon: <FiFile /> },
-  { id: "sharing", name: "Sharing", icon: <FiShare2 /> },
-  { id: "account", name: "Account", icon: <FiUser /> },
-  { id: "security", name: "Security & Privacy", icon: <FiShield /> },
-  { id: "notifications", name: "Notifications", icon: <FiBell /> },
-  { id: "keybindings", name: "Keyboard Shortcuts", icon: <FiCommand /> },
-  { id: "appearance", name: "Appearance", icon: <FiMonitor /> },
-  { id: "usage", name: "Usage & Limits", icon: <FiActivity /> },
-  { id: "help", name: "Help & Support", icon: <FiHelpCircle /> },
-  { id: "advanced", name: "Advanced", icon: <FiAlertCircle /> },
+  { id: "account", name: "Account", icon: "👤", keywords: "profile username display name bio email avatar 2fa delete" },
+  { id: "appearance", name: "Appearance", icon: "🎨", keywords: "theme dark light mode accent color compact animations layout" },
+  { id: "editor", name: "Editor", icon: "📝", keywords: "font size tab wrap minimap line numbers cursor brackets folding theme" },
+  { id: "execution", name: "Code Execution", icon: "▶️", keywords: "run timeout output memory stdin compile clear auto-run" },
+  { id: "ai", name: "AI Assistant", icon: "🤖", keywords: "gemini ai model claude gpt explain refactor code completion" },
+  { id: "sharing", name: "Sharing", icon: "🔗", keywords: "share permissions public private collaborate live session expiration" },
+  { id: "security", name: "Privacy & Security", icon: "🔐", keywords: "2fa session timeout telemetry alerts crash logs privacy" },
+  { id: "notifications", name: "Notifications", icon: "🔔", keywords: "email alerts desktop push sounds maintenance news" },
+  { id: "keybindings", name: "Keyboard Shortcuts", icon: "⌨️", keywords: "shortcuts keys hotkeys vs code vim emacs keymap" },
+  { id: "languages", name: "Language & Region", icon: "🌐", keywords: "display language timezone date format first day week" },
+  { id: "storage", name: "Storage & Data", icon: "💾", keywords: "cache export backup data usage reset storage cloud" },
+  { id: "help", name: "Help & About", icon: "❓", keywords: "version update docs support release notes stable" },
 ];
 
 const Settings = () => {
-  const { category } = useParams();
+  const { category = "account" } = useParams();
   const navigate = useNavigate();
   const { isDarkMode } = useContext(ThemeContext);
-  const { settings, updateSetting, loading, resetAllSettings } = useContext(SettingsContext);
+  const { 
+    settings, 
+    updateMultipleSettings, 
+    loading, 
+    resetAllSettings 
+  } = useContext(SettingsContext);
   
   const [searchQuery, setSearchQuery] = useState("");
-  const [unsavedChanges, setUnsavedChanges] = useState(false);
   const [localSettings, setLocalSettings] = useState({});
-  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
-  const [pendingNav, setPendingNav] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState(null);
+  const [saveStatus, setSaveStatus] = useState(null); // 'loading' | 'success' | 'error' | null
+  const [statusMessage, setStatusMessage] = useState("");
 
   useEffect(() => {
     if (settings) {
-      setLocalSettings(settings);
-      setUnsavedChanges(false);
+      setLocalSettings(prev => ({
+        ...settings,
+        ...prev, // Keep pending local tweaks if any
+      }));
     }
   }, [settings]);
 
+  // Compute pending differences between localSettings and server settings
+  const changedKeys = useMemo(() => {
+    if (!settings || !localSettings) return [];
+    return Object.keys(localSettings).filter(key => {
+      // Ignore internal metadata fields
+      if (['_id', 'userId', '__v', 'createdAt', 'updatedAt'].includes(key)) return false;
+      return localSettings[key] !== settings[key];
+    });
+  }, [localSettings, settings]);
+
+  const hasUnsavedChanges = changedKeys.length > 0;
+
   const handleSettingChange = (key, value) => {
     setLocalSettings(prev => ({ ...prev, [key]: value }));
-    setUnsavedChanges(true);
     setSaveStatus(null);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (overrides = null) => {
+    const settingsToSave = overrides || localSettings;
+    const diff = {};
+    for (const key of Object.keys(settingsToSave)) {
+      if (settings && settingsToSave[key] !== settings[key]) {
+        diff[key] = settingsToSave[key];
+      }
+    }
+
+    if (Object.keys(diff).length === 0) {
+      setSaveStatus('success');
+      setStatusMessage('All settings are up to date');
+      setTimeout(() => setSaveStatus(null), 2500);
+      return;
+    }
+
     setIsSaving(true);
     setSaveStatus('loading');
-    try {
-      // Create an array of promises for each setting change
-      const updatePromises = [];
-      for (const key of Object.keys(localSettings)) {
-        if (localSettings[key] !== settings[key]) {
-          updatePromises.push(updateSetting(key, localSettings[key]));
-        }
-      }
-      
-      // Wait for all backend updates to complete
-      await Promise.all(updatePromises);
+    setStatusMessage('Saving changes...');
 
-      setUnsavedChanges(false);
+    try {
+      const updated = await updateMultipleSettings(diff);
+      setLocalSettings(updated);
       setSaveStatus('success');
-      setTimeout(() => setSaveStatus(null), 3000);
-      
-      if (pendingNav) {
-        navigate(pendingNav);
-        setPendingNav(null);
-        setShowUnsavedModal(false);
-      }
+      setStatusMessage('✓ Settings saved successfully');
+      setTimeout(() => setSaveStatus(null), 3500);
     } catch (err) {
-      console.error(err);
+      console.error('Failed to save settings:', err);
       setSaveStatus('error');
+      setStatusMessage(err.message || 'Failed to save settings');
+      setTimeout(() => setSaveStatus(null), 4000);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleNavClick = (e, path) => {
-    if (unsavedChanges) {
-      e.preventDefault();
-      setPendingNav(path);
-      setShowUnsavedModal(true);
-    }
-  };
+  // Keyboard shortcut Ctrl+S or Cmd+S inside Settings to quickly save
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        if (hasUnsavedChanges) {
+          handleSave();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hasUnsavedChanges, localSettings, settings]);
 
-  const discardChanges = () => {
-    setLocalSettings(settings);
-    setUnsavedChanges(false);
-    setShowUnsavedModal(false);
-    if (pendingNav) {
-      navigate(pendingNav);
-      setPendingNav(null);
+  // Seamless navigation: when clicking another tab, persist smoothly without roadblock
+  const handleNavClick = async (path) => {
+    if (hasUnsavedChanges) {
+      // Auto-save pending changes in the background smoothly
+      handleSave();
     }
+    navigate(path);
   };
 
   const handleReset = async () => {
-    if(window.confirm("Reset all settings to default?")) {
-      await resetAllSettings();
+    if (window.confirm("Are you sure you want to reset all settings to their default values?")) {
+      try {
+        setIsSaving(true);
+        const resetData = await resetAllSettings();
+        setLocalSettings(resetData);
+        setSaveStatus('success');
+        setStatusMessage('✓ All settings reset to defaults');
+        setTimeout(() => setSaveStatus(null), 3000);
+      } catch (err) {
+        setSaveStatus('error');
+        setStatusMessage('Failed to reset settings');
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
 
+  const activeCategory = category === "general" ? "account" : category;
+
   const renderContent = () => {
-    const props = { settings: localSettings, onChange: handleSettingChange, isDarkMode };
-    switch(category) {
-      case "general": return <GeneralSettings {...props} />;
+    const props = { 
+      settings: localSettings, 
+      onChange: handleSettingChange, 
+      onSave: handleSave,
+      isDarkMode 
+    };
+    switch(activeCategory) {
+      case "account": return <AccountSettings {...props} />;
+      case "appearance": return <AppearanceSettings {...props} />;
       case "editor": return <EditorSettings {...props} />;
       case "execution": return <ExecutionSettings {...props} />;
-      case "languages": return <LanguageSettings {...props} />;
       case "ai": return <AISettings {...props} />;
-      case "projects": return <ProjectSettings {...props} />;
       case "sharing": return <SharingSettings {...props} />;
-      case "account": return <AccountSettings {...props} />;
-      case "security": return <SecuritySettings {...props} />;
+      case "security":
+      case "privacy-security":
+        return <SecuritySettings {...props} />;
       case "notifications": return <NotificationSettings {...props} />;
-      case "keybindings": return <KeybindingSettings {...props} />;
-      case "appearance": return <AppearanceSettings {...props} />;
-      case "usage": return <UsageSettings {...props} />;
-      case "help": return <HelpSettings {...props} />;
-      case "advanced": return <AdvancedSettings {...props} />;
-      default: return <GeneralSettings {...props} />;
+      case "keybindings":
+      case "shortcuts":
+        return <KeybindingSettings {...props} />;
+      case "languages":
+      case "language-region":
+        return <LanguageSettings {...props} />;
+      case "storage":
+      case "storage-data":
+        return <StorageSettings {...props} />;
+      case "help":
+      case "help-about":
+        return <HelpSettings {...props} />;
+      default: return <AccountSettings {...props} />;
     }
   };
 
   if (loading || !settings) {
     return (
-      <div className={`min-h-screen ${isDarkMode ? 'bg-[#0a0f1c] text-white' : 'bg-gray-50 text-gray-900'} p-8 flex justify-center items-center`}>
+      <div className={`min-h-screen ${isDarkMode ? 'bg-[#0a0f1c] text-white' : 'bg-gray-50 text-gray-900'} p-8 flex flex-col justify-center items-center`}>
         <FiRefreshCw className="w-8 h-8 text-blue-500 animate-spin mb-4" />
+        <p className="text-sm text-gray-400">Loading your IDE settings...</p>
       </div>
     );
   }
 
+  const currentTab = TABS.find(t => t.id === activeCategory) || TABS[0];
+
+  const filteredTabs = TABS.filter(tab => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return true;
+    return tab.name.toLowerCase().includes(q) || tab.keywords.toLowerCase().includes(q);
+  });
+
   return (
     <div className={`min-h-screen ${isDarkMode ? 'bg-[#0a0f1c] text-gray-200' : 'bg-gray-50 text-gray-800'} flex font-sans`}>
       {/* Sidebar */}
-      <div className={`w-72 flex flex-col border-r ${isDarkMode ? 'border-gray-800 bg-[#0d1326]' : 'border-gray-200 bg-white'}`}>
-        <div className="p-6">
-          <h1 className="text-2xl font-bold">Settings</h1>
+      <div className={`w-72 flex flex-col border-r flex-shrink-0 ${isDarkMode ? 'border-gray-800 bg-[#0d1326]' : 'border-gray-200 bg-white'}`}>
+        <div className="p-6 pb-4">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
+              v2.0
+            </span>
+          </div>
           <div className="relative mt-4">
             <FiSearch className="absolute left-3 top-3 text-gray-400" />
             <input 
               type="text" 
-              placeholder="Search settings..." 
+              placeholder="Search settings (e.g. font, 2fa, ai)..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pl-10 pr-4 py-2 rounded-lg text-sm outline-none border ${isDarkMode ? 'bg-[#151b2d] border-gray-700 focus:border-blue-500' : 'bg-gray-100 border-gray-300 focus:border-blue-500'}`}
+              className={`w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none border transition-colors ${
+                isDarkMode 
+                  ? 'bg-[#151b2d] border-gray-700 focus:border-blue-500 text-white placeholder-gray-500' 
+                  : 'bg-gray-100 border-gray-300 focus:border-blue-500 text-gray-900 placeholder-gray-400'
+              }`}
             />
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-1">
-          {TABS.filter(t => t.name.toLowerCase().includes(searchQuery.toLowerCase())).map(tab => (
-            <Link 
-              key={tab.id}
-              to={`/settings/${tab.id}`}
-              onClick={(e) => handleNavClick(e, `/settings/${tab.id}`)}
-              className={`w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm transition-colors ${category === tab.id ? (isDarkMode ? 'bg-blue-600/20 text-blue-400' : 'bg-blue-100 text-blue-600') : (isDarkMode ? 'hover:bg-gray-800 text-gray-400 hover:text-gray-200' : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900')}`}
-            >
-              <span className="text-lg">{tab.icon}</span>
-              <span>{tab.name}</span>
-            </Link>
-          ))}
+          {filteredTabs.map(tab => {
+            const isTabActive = activeCategory === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleNavClick(`/settings/${tab.id}`)}
+                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-left ${
+                  isTabActive 
+                    ? (isDarkMode ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm' : 'bg-blue-50 text-blue-600 border border-blue-200 shadow-sm') 
+                    : (isDarkMode ? 'hover:bg-gray-800/60 text-gray-400 hover:text-gray-200 border border-transparent' : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900 border border-transparent')
+                }`}
+              >
+                <span className="text-lg flex-shrink-0 flex items-center justify-center w-6">{tab.icon}</span>
+                <span className="truncate flex-1">{tab.name}</span>
+                {isTabActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>}
+              </button>
+            );
+          })}
+          {filteredTabs.length === 0 && (
+            <div className="text-center py-8 text-xs text-gray-400">
+              No settings match "{searchQuery}"
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
         {/* Header bar with save/status */}
-        <div className={`h-16 border-b flex items-center justify-between px-8 flex-shrink-0 ${isDarkMode ? 'border-gray-800 bg-[#0a0f1c]' : 'border-gray-200 bg-white'}`}>
-          <div className="flex items-center space-x-4">
-             <h2 className="text-xl font-semibold">{TABS.find(t => t.id === category)?.name || 'General'}</h2>
-             {saveStatus === 'loading' && <span className="text-sm text-blue-500 flex items-center"><FiRefreshCw className="animate-spin mr-2"/> Saving...</span>}
-             {saveStatus === 'success' && <span className="text-sm text-green-500 flex items-center">✓ Settings saved successfully</span>}
-             {saveStatus === 'error' && <span className="text-sm text-red-500 flex items-center">⚠ Failed to save settings</span>}
+        <div className={`h-16 border-b flex items-center justify-between px-8 flex-shrink-0 z-10 ${isDarkMode ? 'border-gray-800 bg-[#0a0f1c]' : 'border-gray-200 bg-white'}`}>
+          <div className="flex items-center space-x-3">
+             <span className="text-2xl">{currentTab.icon}</span>
+             <h2 className="text-xl font-bold">{currentTab.name}</h2>
+             
+             {saveStatus === 'loading' && (
+               <span className="text-xs font-medium text-blue-500 flex items-center ml-4 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-full">
+                 <FiRefreshCw className="animate-spin mr-1.5"/> Saving...
+               </span>
+             )}
+             {saveStatus === 'success' && (
+               <span className="text-xs font-medium text-emerald-500 flex items-center ml-4 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full animate-in fade-in">
+                 <FiCheck className="mr-1"/> {statusMessage || 'Saved'}
+               </span>
+             )}
+             {saveStatus === 'error' && (
+               <span className="text-xs font-medium text-rose-500 flex items-center ml-4 bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 rounded-full">
+                 <FiAlertCircle className="mr-1"/> {statusMessage || 'Save failed'}
+               </span>
+             )}
           </div>
           <div className="flex items-center space-x-3">
-            {unsavedChanges && (
-              <span className="text-sm text-yellow-500 mr-2">Unsaved changes</span>
+            {hasUnsavedChanges && (
+              <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 animate-pulse">
+                {changedKeys.length} unsaved {changedKeys.length === 1 ? 'change' : 'changes'}
+              </span>
             )}
-            <button onClick={handleReset} className="px-4 py-2 text-sm text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">Reset</button>
+            
             <button 
-              onClick={handleSave} 
-              disabled={!unsavedChanges || isSaving}
-              className={`px-4 py-2 text-sm rounded-lg transition-colors ${unsavedChanges ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-gray-600 text-gray-400 cursor-not-allowed'}`}
+              type="button"
+              onClick={handleReset} 
+              className="px-3.5 py-1.5 text-xs text-red-500 hover:bg-red-500/10 rounded-lg transition-colors font-medium border border-transparent hover:border-red-500/20 cursor-pointer"
             >
-              Save Changes
+              Reset All
+            </button>
+            
+            <button 
+              type="button"
+              onClick={() => handleSave()} 
+              disabled={!hasUnsavedChanges || isSaving}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition-all flex items-center space-x-2 shadow-sm ${
+                hasUnsavedChanges && !isSaving
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer ring-2 ring-blue-500/30' 
+                  : 'bg-gray-500/20 text-gray-400 cursor-not-allowed'
+              }`}
+            >
+              {isSaving ? (
+                <>
+                  <FiRefreshCw className="animate-spin text-sm" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <FiSave className="text-sm" />
+                  <span>Save Changes</span>
+                </>
+              )}
             </button>
           </div>
         </div>
 
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-8">
-          <div className="max-w-4xl mx-auto">
+          <div className="max-w-4xl mx-auto pb-16">
              {renderContent()}
           </div>
         </div>
       </div>
-
-      {/* Unsaved Changes Modal */}
-      {showUnsavedModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
-          <div className={`w-[400px] p-6 rounded-xl shadow-2xl ${isDarkMode ? 'bg-[#151b2d] border border-gray-800' : 'bg-white border border-gray-200'}`}>
-            <h3 className="text-xl font-semibold mb-2">Unsaved Changes</h3>
-            <p className={`text-sm mb-6 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>You have unsaved changes. Do you want to save them before leaving?</p>
-            <div className="flex justify-end space-x-3">
-              <button onClick={discardChanges} className="px-4 py-2 text-sm text-red-400 hover:bg-red-400/10 rounded-lg">Discard Changes</button>
-              <button onClick={() => setShowUnsavedModal(false)} className="px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 rounded-lg">Stay</button>
-              <button onClick={handleSave} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg">Save Changes</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

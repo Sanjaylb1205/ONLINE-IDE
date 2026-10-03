@@ -1,15 +1,26 @@
 import { useEffect, useRef } from "react";
 
-const OtpInputForm = ({ onOtpChange }) => {
+const OtpInputForm = ({ onOtpChange, value = "" }) => {
   const otpInputs = useRef([]);
 
   useEffect(() => {
+    if (value && value.length === 6) {
+      value.split("").forEach((char, i) => {
+        if (otpInputs.current[i]) {
+          otpInputs.current[i].value = char;
+        }
+      });
+      onOtpChange(value);
+    }
+  }, [value]);
+
+  useEffect(() => {
     const filledInput = otpInputs.current.find(
-      (input) => input.value.trim() !== ""
+      (input) => input && input.value.trim() !== ""
     );
     if (filledInput) {
       filledInput.focus();
-    } else {
+    } else if (otpInputs.current[0]) {
       otpInputs.current[0].focus();
     }
   }, []);

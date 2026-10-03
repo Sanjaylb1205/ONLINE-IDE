@@ -5,6 +5,27 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   base: "/",
+  server: {
+    host: true,
+    allowedHosts: true,
+    proxy: {
+      '/api-backend': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api-backend/, ''),
+      },
+      '/api-genai': {
+        target: 'http://localhost:5001',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api-genai/, ''),
+      },
+      '/api-temp': {
+        target: 'http://localhost:5002',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api-temp/, ''),
+      },
+    },
+  },
   plugins: [react(),
   tailwindcss(),
   createHtmlPlugin({

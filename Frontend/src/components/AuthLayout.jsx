@@ -22,19 +22,6 @@ const AuthLayout = ({ children }) => {
       <div className="absolute top-20 left-16 w-36 h-36 rounded-full bg-blue-200/50 blur-2xl pointer-events-none" />
       <div className="absolute top-1/3 right-12 w-52 h-52 rounded-full bg-cyan-200/40 blur-3xl pointer-events-none" />
 
-      {/* Floating 3D Badge Cards & Dashed Paths */}
-      {/* Badge: {} Right of Laptop */}
-      <div className="absolute top-28 left-[42%] hidden lg:block z-20 animate-bounce duration-[4000ms]">
-        <div className="relative">
-          <svg className="absolute -left-16 top-6 w-20 h-20 text-blue-300/60 pointer-events-none" fill="none">
-            <path d="M0,40 Q40,0 80,40" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
-          </svg>
-          <div className="w-13 h-13 rounded-2xl bg-white shadow-[0_10px_25px_rgba(37,99,235,0.15)] border border-blue-100 flex items-center justify-center text-blue-600 font-mono font-bold text-xl rotate-12">
-            {"{}"}
-          </div>
-        </div>
-      </div>
-
       {/* Floating Orb middle top */}
       <div className="absolute top-20 left-[34%] hidden lg:block z-0">
         <div className="w-6 h-6 rounded-full bg-blue-400/80 shadow-[0_0_15px_rgba(59,130,246,0.5)]" />

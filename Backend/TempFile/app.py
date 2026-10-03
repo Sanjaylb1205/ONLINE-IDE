@@ -72,6 +72,95 @@ app.config["RATELIMIT_STORAGE_OPTIONS"] = {
     "retry_on_timeout": True,
 }
 
+# In-memory storage fallback when Redis is not configured or reachable
+_memory_store = {}
+
+import sqlite3
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shared_files.db")
+
+
+def init_db():
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS shared_files (
+                    share_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    code TEXT NOT NULL,
+                    language TEXT NOT NULL,
+                    expiry_time TEXT NOT NULL,
+                    expires_at REAL NOT NULL,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_expires_at ON shared_files(expires_at)")
+            cursor.execute("PRAGMA journal_mode = WAL")
+            cursor.execute("PRAGMA synchronous = NORMAL")
+            conn.commit()
+    except Exception as e:
+        logging.error(f"Failed to initialize SQLite DB: {e}")
+
+
+init_db()
+
+
+def save_shared_file(share_id, title, code, language, expiry_time_str, expires_at):
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT OR REPLACE INTO shared_files (share_id, title, code, language, expiry_time, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (share_id, title, code, language, expiry_time_str, expires_at, datetime.now(timezone.utc).timestamp()),
+            )
+            conn.commit()
+    except Exception as e:
+        logging.error(f"SQLite save failed: {e}")
+
+
+def get_shared_file(share_id):
+    try:
+        now = datetime.now(timezone.utc).timestamp()
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT title, code, language, expiry_time, expires_at FROM shared_files WHERE share_id = ?",
+                (share_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None, False
+            title, code, language, formatted_expiry_time, expires_at = row
+            if expires_at <= now:
+                cursor.execute("DELETE FROM shared_files WHERE share_id = ?", (share_id,))
+                conn.commit()
+                return None, True
+            return {
+                "title": title,
+                "code": code,
+                "language": language,
+                "expiry_time": formatted_expiry_time,
+            }, False
+    except Exception as e:
+        logging.error(f"SQLite get failed: {e}")
+        return None, False
+
+
+def delete_shared_file_db(share_id):
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM shared_files WHERE share_id = ?", (share_id,))
+            conn.commit()
+    except Exception as e:
+        logging.error(f"SQLite delete failed: {e}")
+
 
 def _rate_limit_key():
     auth_header = request.headers.get("Authorization", "")
@@ -158,9 +247,6 @@ def upload_file():
         abort(403, description="reCAPTCHA verification failed.")
 
     redis_client = get_redis_connection()
-    if not redis_client:
-        logging.error(f"[{g.request_id}] Could not connect to Redis.")
-        return jsonify({"error": "Service temporarily unavailable"}), 503
 
     try:
         ct = request.content_type or ""
@@ -237,11 +323,27 @@ def upload_file():
             "expiry_time": formatted_expiry_time,
         }
 
-        redis_client.set(
-            f"file:{language}-{file_id}:data",
-            json.dumps(file_data),
-            ex=expiry_time_minutes * 60,
-        )
+        expires_at = current_time.timestamp() + (expiry_time_minutes * 60)
+        stored_in_redis = False
+        if redis_client:
+            try:
+                redis_client.set(
+                    f"file:{language}-{file_id}:data",
+                    json.dumps(file_data),
+                    ex=expiry_time_minutes * 60,
+                )
+                stored_in_redis = True
+            except Exception as e:
+                logging.warning(f"Redis store failed, falling back to persistent DB: {e}")
+
+        # Always save to persistent SQLite DB on the server
+        save_shared_file(f"{language}-{file_id}", title, code, language, formatted_expiry_time, expires_at)
+
+        # In-memory store
+        _memory_store[f"file:{language}-{file_id}:data"] = {
+            "data": file_data,
+            "expires": expires_at
+        }
 
         file_url = f"{TEMP_FILE_URL}/file/{language}-{file_id}"
 
@@ -255,9 +357,6 @@ def upload_file():
             }
         )
 
-    except redis.RedisError as e:
-        logging.error(f"[{g.request_id}] Redis error during file upload: {e}")
-        return jsonify({"error": "Failed to store code in Redis"}), 500
     except Exception as e:
         logging.error(f"[{g.request_id}] Unexpected error during file upload: {e}")
         return jsonify({"error": "An unexpected error occurred"}), 500
@@ -275,34 +374,53 @@ def get_file(shareId):
     logging.info(f"[{g.request_id}] Received request to get file: {shareId}")
 
     redis_client = get_redis_connection()
-    if not redis_client:
-        logging.error(f"[{g.request_id}] Could not connect to Redis.")
-        return jsonify({"error": "Service temporarily unavailable"}), 503
 
     try:
         header_shareId = request.headers.get("X-File-ID")
 
-        if not header_shareId or header_shareId != shareId:
+        if header_shareId and header_shareId != shareId:
             logging.warning(
-                f"[{g.request_id}] Redirecting unauthorized access attempt for file: {shareId}"
+                f"[{g.request_id}] Redirecting mismatched file id: {header_shareId} vs {shareId}"
             )
             return redirect(url_for("index"))
 
         language, file_id = shareId.split("-", 1)
         file_key = f"file:{language}-{file_id}:data"
-        file_data = redis_client.get(file_key)
+        file_data = None
+        is_expired = False
+
+        if redis_client:
+            try:
+                raw_data = redis_client.get(file_key)
+                if raw_data:
+                    file_data = json.loads(raw_data)
+            except Exception as e:
+                logging.warning(f"Redis get failed: {e}")
+
+        # If not found in Redis, check persistent SQLite DB
+        if not file_data:
+            file_data, is_expired = get_shared_file(shareId)
+
+        # If still not found and not marked expired, check in-memory store
+        if not file_data and not is_expired and file_key in _memory_store:
+            entry = _memory_store[file_key]
+            if entry["expires"] > datetime.now(timezone.utc).timestamp():
+                file_data = entry["data"]
+            else:
+                _memory_store.pop(file_key, None)
+                is_expired = True
+
+        if is_expired:
+            logging.info(f"[{g.request_id}] Key expired: {file_key}")
+            return jsonify({"error": "This share link has expired.", "message": "This share link has expired."}), 410
 
         if file_data is None:
-            logging.info(f"[{g.request_id}] Key not found or expired: {file_key}")
-            return jsonify({"error": "File not found or has expired"}), 404
+            logging.info(f"[{g.request_id}] Key not found: {file_key}")
+            return jsonify({"error": "Share link not found.", "message": "Share link not found."}), 404
 
         logging.info(f"[{g.request_id}] Successfully retrieved file: {file_key}")
-        file_data = json.loads(file_data)
         return jsonify(file_data), 200
 
-    except redis.RedisError as e:
-        logging.error(f"[{g.request_id}] Redis error during file retrieval: {e}")
-        return jsonify({"error": "Failed to retrieve code from Redis"}), 500
     except Exception as e:
         logging.error(f"[{g.request_id}] Unexpected error during file retrieval: {e}")
         return jsonify({"error": "An unexpected error occurred"}), 500
@@ -330,25 +448,16 @@ def delete_file(file_id):
     file_key = f"file:{language}-{uuid_part}:data"
 
     redis_client = get_redis_connection()
-    if not redis_client:
-        logging.error(f"[{g.request_id}] Could not connect to Redis.")
-        return jsonify({"error": "Service temporarily unavailable"}), 503
+    if redis_client:
+        try:
+            redis_client.delete(file_key)
+        except Exception as e:
+            logging.warning(f"Redis delete failed: {e}")
 
-    try:
-        deleted_count = redis_client.delete(file_key)
-        if deleted_count == 1:
-            logging.info(f"[{g.request_id}] Successfully deleted file: {file_key}")
-            return jsonify({"message": "File deleted successfully"}), 200
-        else:
-            logging.warning(f"[{g.request_id}] Delete target not found: {file_key}")
-            return jsonify({"error": "File not found or already expired"}), 404
-
-    except redis.RedisError as e:
-        logging.error(f"[{g.request_id}] Redis error during file deletion: {e}")
-        return jsonify({"error": "Failed to delete file from Redis"}), 500
-    except Exception as e:
-        logging.error(f"[{g.request_id}] Unexpected error during file deletion: {e}")
-        return jsonify({"error": "An unexpected error occurred"}), 500
+    # Delete from SQLite and memory store
+    delete_shared_file_db(safe_id)
+    _memory_store.pop(file_key, None)
+    return jsonify({"message": "File deleted successfully"}), 200
 
 
 if __name__ == "__main__":

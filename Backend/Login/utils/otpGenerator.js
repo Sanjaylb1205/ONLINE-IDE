@@ -1,19 +1,16 @@
 const crypto = require('node:crypto');
 
+/**
+ * Generates a cryptographically secure 6-digit numeric OTP (100000 - 999999).
+ * Uses crypto.randomInt for uniform distribution.
+ * 
+ * @returns {string} 6-digit string
+ */
 const generateOtp = () => {
-	if (process.env.OTP_EMAIL_USER === 'dummy@gmail.com') {
-		return '123456';
-	}
-	const MAX_VALID = Math.floor(0xFFFFFFFF / 1_000_000) * 1_000_000;
-
-	let num;
-	do {
-		num = crypto.randomBytes(4).readUInt32BE(0);
-	} while (num >= MAX_VALID);
-
-	return String(num % 1_000_000).padStart(6, '0');
-}
+	const otpNumber = crypto.randomInt(100000, 1000000);
+	return otpNumber.toString();
+};
 
 module.exports = {
-	generateOtp
+	generateOtp,
 };

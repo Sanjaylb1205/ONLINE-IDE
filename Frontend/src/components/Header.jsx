@@ -24,7 +24,6 @@ const Header = ({ isDarkMode, toggleTheme }) => {
   const [notifications, setNotifications] = useState([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
 
-  const baseUrl = window.location.origin;
 
   const fetchNotifications = async (token) => {
     try {
@@ -249,7 +248,7 @@ const Header = ({ isDarkMode, toggleTheme }) => {
             {isLoggedIn ? (
               <>
                 <Link
-                  to={`${baseUrl}/account/${username}`}
+                  to={`/account/${username}`}
                   className="flex items-center space-x-2"
                   title={username.trim()}
                 >
@@ -272,14 +271,14 @@ const Header = ({ isDarkMode, toggleTheme }) => {
             ) : (
               <div className="pl-3 flex items-center space-x-2">
                 <Link
-                  to={`${baseUrl}/login`}
+                  to="/login"
                   className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-blue-500 transition-colors"
                 >
                   Login
                 </Link>
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <Link
-                  to={`${baseUrl}/register`}
+                  to="/register"
                   className="text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-blue-500 transition-colors"
                 >
                   Register
@@ -351,7 +350,7 @@ const Header = ({ isDarkMode, toggleTheme }) => {
                   </Link>
                   <hr className="border-white/10" />
                   <Link
-                    to={`${baseUrl}/account/${username}`}
+                    to={`/account/${username}`}
                     className="block text-lg text-center text-white hover:text-blue-300"
                     onClick={() => setIsDropdownOpen(false)}
                   >

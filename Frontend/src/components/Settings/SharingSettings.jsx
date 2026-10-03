@@ -1,44 +1,57 @@
 import React from 'react';
-import { Section, ToggleRow, SelectRow, InputRow, ActionRow } from './SharedComponents';
+import { Section, ToggleRow, SelectRow } from './SharedComponents';
 
 const SharingSettings = ({ settings, onChange, isDarkMode }) => (
   <div className="space-y-6">
-    <Section title='Collaboration & Sharing' description="Control who can access your code." isDarkMode={isDarkMode}>
-      <ToggleRow 
-        title="Allow Live Collaboration" 
-        description="Let others edit your code in real-time."
-        active={settings.allowLiveCollaboration}
-        onChange={(v) => onChange('allowLiveCollaboration', v)}
+    <Section title="Project Sharing & Defaults" description="Set standard access levels and permissions for new files and projects." isDarkMode={isDarkMode}>
+      <SelectRow 
+        title="Default Project Visibility" 
+        description="Initial visibility setting when creating or saving new code files."
+        value={settings.defaultProjectVisibility || "Private"}
+        options={["Private", "Unlisted", "Public"]}
+        onChange={(v) => onChange('defaultProjectVisibility', v)}
         isDarkMode={isDarkMode}
       />
       <SelectRow 
         title="Default Share Permissions" 
-        description="The default role given to people with a share link."
-        value={settings.defaultSharePermissions || "View"}
-        options={["View", "Edit"]}
+        description="The default role assigned to collaborators accessing your share links."
+        value={settings.defaultSharePermissions || "View Only"}
+        options={["View Only", "Can Comment", "Can Edit"]}
         onChange={(v) => onChange('defaultSharePermissions', v)}
+        isLast
+        isDarkMode={isDarkMode}
+      />
+    </Section>
+
+    <Section title="Live Collaboration & Multiplayer" description="Configure real-time simultaneous editing sessions." isDarkMode={isDarkMode}>
+      <ToggleRow 
+        title="Allow Live Collaboration" 
+        description="Enable multi-cursor live coding sessions with invited developers."
+        active={settings.allowLiveCollaboration}
+        onChange={(v) => onChange('allowLiveCollaboration', v)}
         isDarkMode={isDarkMode}
       />
       <ToggleRow 
         title="Require Approval to Join" 
-        description="Manually approve people who click your share link."
-        active={settings.requireApprovalToJoin}
+        description="Prompt the session host to accept or deny new participants joining the session."
+        active={settings.requireApprovalToJoin ?? true}
         onChange={(v) => onChange('requireApprovalToJoin', v)}
         isDarkMode={isDarkMode}
       />
       <ToggleRow 
         title="Enable Share Expiration" 
-        description="Automatically revoke share links after a certain time."
+        description="Automatically deactivate public share links after a specified duration."
         active={settings.enableShareExpiration}
         onChange={(v) => onChange('enableShareExpiration', v)}
         isDarkMode={isDarkMode}
       />
       <SelectRow 
         title="Share Expiration Time" 
-        description="When share links expire (if enabled)."
-        value={settings.shareExpirationTime || "24h"}
-        options={["1h", "24h", "7d", "30d"]}
+        description="Time until an active sharing link expires."
+        value={settings.shareExpirationTime || "7 Days"}
+        options={["1 Hour", "24 Hours", "7 Days", "30 Days"]}
         onChange={(v) => onChange('shareExpirationTime', v)}
+        disabled={!settings.enableShareExpiration}
         isLast
         isDarkMode={isDarkMode}
       />

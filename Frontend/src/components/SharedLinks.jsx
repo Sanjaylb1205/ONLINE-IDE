@@ -7,6 +7,7 @@ import {
   LOCAL_STORAGE_LOGIN_KEY,
   BACKEND_API_URL,
   TEMP_SHARE_API_URL,
+  getPublicShareUrl,
 } from "../utils/constants";
 import { Link } from "react-router-dom";
 import { CgTrash } from "react-icons/cg";
@@ -32,7 +33,6 @@ const SharedLinks = () => {
 
   const [itemsPerPage, setItemsPerPage] = useState(getItemsPerPage());
 
-  const baseUrl = window.location.origin;
 
   const buttonColors = [
     "bg-blue-400",
@@ -190,7 +190,7 @@ const SharedLinks = () => {
 
   const handleCopy = async (shareId) => {
     try {
-      const url = `${baseUrl}/${shareId}`;
+      const url = getPublicShareUrl(shareId);
       await navigator.clipboard.writeText(url.toString());
     } catch (err) {
       const Swal = await getSwal();
@@ -327,7 +327,7 @@ const SharedLinks = () => {
                   <div key={shareId} className="relative w-full">
                     <div className="flex justify-between items-center w-full">
                       <Link
-                        to={`${baseUrl}/${shareId}`}
+                        to={getPublicShareUrl(shareId)}
                         aria-label={title}
                         title={`${title}\n${
                           new Date(expiryTime).toLocaleString() || ""

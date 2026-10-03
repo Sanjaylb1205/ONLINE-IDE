@@ -1,2 +1,36 @@
+# robots.txt for Online IDE
 User-agent: *
-Disallow:
+Allow: /
+Allow: /c
+Allow: /cpp
+Allow: /python
+Allow: /java
+Allow: /javascript
+Allow: /typescript
+Allow: /html
+Allow: /css
+Allow: /rust
+Allow: /go
+Allow: /kotlin
+Allow: /swift
+Allow: /csharp
+Allow: /ruby
+Allow: /dart
+Allow: /scala
+Allow: /sql
+
+# Disallow private user data, accounts, and internal API routes
+Disallow: /settings/
+Disallow: /my-codes
+Disallow: /files
+Disallow: /project/
+Disallow: /accounts
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /api/
+Disallow: /api-backend/
+Disallow: /api-genai/
+Disallow: /api-temp/
+
+Sitemap: /sitemap.xml

@@ -19,6 +19,11 @@ const userSchema = new mongoose.Schema({
 		lowercase: true,
 		match: [/^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/, 'Please provide a valid email address'],
 	},
+	phone: {
+		type: String,
+		trim: true,
+		default: null,
+	},
 	role: {
 		type: String,
 		enum: ['user', 'admin'],

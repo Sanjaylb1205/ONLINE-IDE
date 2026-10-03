@@ -139,7 +139,7 @@ const LANGUAGES = {
     },
     'groovy': {
         filename: 'main.groovy',
-        run: [isWin ? 'groovy.bat' : 'groovy', ['main.groovy']]
+        run: [isWin ? 'groovy.cmd' : 'groovy', ['main.groovy']]
     },
     'haskell': {
         filename: 'main.hs',
@@ -705,8 +705,35 @@ class ExecutionManager {
                     customPath = `${wingetGccPath};${customPath}`;
                 }
             }
+            if (isWin) {
+                const scoopShims = path.join(os.homedir(), 'scoop', 'shims');
+                if (fs.existsSync(scoopShims) && !customPath.includes(scoopShims)) {
+                    customPath = `${scoopShims};${customPath}`;
+                }
+
+                // Resolve groovy executable specifically on Windows
+                if (cmd === 'groovy.cmd' || cmd === 'groovy.bat' || cmd === 'groovy') {
+                    const scoopShimsGroovy = path.join(os.homedir(), 'scoop', 'shims', 'groovy.cmd');
+                    const scoopGroovyBinBat = path.join(os.homedir(), 'scoop', 'apps', 'groovy', 'current', 'bin', 'groovy.bat');
+                    const scoopGroovyBinCmd = path.join(os.homedir(), 'scoop', 'apps', 'groovy', 'current', 'bin', 'groovy.cmd');
+                    if (fs.existsSync(scoopShimsGroovy)) {
+                        cmd = scoopShimsGroovy;
+                    } else if (fs.existsSync(scoopGroovyBinBat)) {
+                        cmd = scoopGroovyBinBat;
+                    } else if (fs.existsSync(scoopGroovyBinCmd)) {
+                        cmd = scoopGroovyBinCmd;
+                    }
+                }
+            }
             process.env.PATH = customPath;
-            const env = { ...process.env, PYTHONIOENCODING: 'utf8', LANG: 'en_US.UTF-8', PATH: customPath };
+            process.env.Path = customPath;
+            const env = { 
+                ...process.env, 
+                PYTHONIOENCODING: 'utf8', 
+                LANG: 'en_US.UTF-8', 
+                PATH: customPath,
+                Path: customPath
+            };
 
             if (isWin) {
                 const javaHome = path.join(os.homedir(), 'scoop', 'apps', 'openjdk', 'current');
@@ -729,7 +756,7 @@ class ExecutionManager {
             }
 
             const spawnOpts = { cwd: cwd, env: env };
-            if (isWin && (cmd.endsWith('.cmd') || cmd.endsWith('.bat'))) {
+            if (isWin && (cmd.endsWith('.cmd') || cmd.endsWith('.bat') || cmd.toLowerCase().includes('groovy'))) {
                 spawnOpts.shell = true;
             }
             const child = spawn(cmd, args, spawnOpts);

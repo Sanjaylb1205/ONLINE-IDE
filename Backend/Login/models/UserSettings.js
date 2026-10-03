@@ -108,6 +108,17 @@ const userSettingsSchema = new mongoose.Schema({
   developerMode: { type: Boolean, default: false },
   hardwareAcceleration: { type: Boolean, default: true },
 
+  // 16. Language & Region
+  displayLanguage: { type: String, default: "en-US" },
+  regionTimezone: { type: String, default: "UTC" },
+  dateFormat: { type: String, default: "MM/DD/YYYY" },
+  firstDayOfWeek: { type: String, default: "Sunday" },
+
+  // 17. Storage & Data
+  autoBackup: { type: Boolean, default: true },
+  backupFrequency: { type: String, default: "Weekly" },
+  soundEffects: { type: Boolean, default: false },
+
 }, { timestamps: true });
 
 module.exports = mongoose.model('UserSettings', userSettingsSchema);

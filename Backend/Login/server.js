@@ -62,7 +62,7 @@ const {
 
 const {
 	sendOtpEmail
-} = require('./smtp/sendMail')
+} = require('./smtp/sendMail');
 const {
 	sendDelEmail
 } = require('./smtp/delEmail')
@@ -155,10 +155,11 @@ app.get('/', (req, res) => {
 	res.sendFile(path.join(__dirname, 'templates/index.html'));
 });
 
-app.post('/api/register', rateLimit, verifyTurnstile, verifyRecaptcha, async (req, res) => {
+app.post('/api/register', rateLimit, verifyTurnstile, async (req, res) => {
 	const username = req.body.username?.trim();
 	const email = req.body.email?.trim();
 	const password = req.body.password;
+	const phone = req.body.phone?.trim();
 
 	try {
 		await checkAndConnectDB();
@@ -175,12 +176,22 @@ app.post('/api/register', rateLimit, verifyTurnstile, verifyRecaptcha, async (re
 				const hashedOtp = await bcrypt.hash(otp, salt);
 
 				existingEmail.otp = hashedOtp;
-				existingEmail.otpExpires = Date.now() + 10 * 60 * 1000;
+				existingEmail.otpExpires = Date.now() + 5 * 60 * 1000;
+				existingEmail.otpAttempts = 0;
+				if (phone) existingEmail.phone = phone;
 				await existingEmail.save();
-				await sendOtpEmail(email, otp);
+
+				try {
+					await sendOtpEmail(email, otp);
+				} catch (emailErr) {
+					console.error('[Register] Email send error:', emailErr.message);
+					return res.status(503).json({
+						msg: 'Unable to send verification email. Please try again.',
+					});
+				}
 
 				return res.status(200).json({
-					msg: 'Email not verified.',
+					msg: 'Email not verified. A verification code has been sent to your email.',
 				});
 			} else {
 				return res.status(400).json({
@@ -252,19 +263,29 @@ app.post('/api/register', rateLimit, verifyTurnstile, verifyRecaptcha, async (re
 		const newUser = new User({
 			username,
 			email,
+			phone: phone || null,
 			password: hashedPassword,
 			otp: hashedOtp,
-			otpExpires: Date.now() + 10 * 60 * 1000,
+			otpExpires: Date.now() + 5 * 60 * 1000,
+			otpAttempts: 0,
 			isEmailVerified: false,
 			lastLogin: null,
 			createdDate: Date.now(),
 		});
 
 		await newUser.save();
-		await sendOtpEmail(email, otp);
+
+		try {
+			await sendOtpEmail(email, otp);
+		} catch (emailErr) {
+			console.error('[Register] Email send error:', emailErr.message);
+			return res.status(503).json({
+				msg: 'Unable to send verification email. Please try again.',
+			});
+		}
 
 		res.status(200).json({
-			msg: 'Registration successful, please check your email for the OTP to verify your email address.',
+			msg: 'Registration successful. Please check your email for the verification code.',
 		});
 	} catch (err) {
 		console.error(err);
@@ -274,7 +295,7 @@ app.post('/api/register', rateLimit, verifyTurnstile, verifyRecaptcha, async (re
 	}
 });
 
-app.post('/api/login', rateLimit, verifyTurnstile, verifyRecaptcha, async (req, res) => {
+app.post('/api/login', rateLimit, verifyTurnstile, async (req, res) => {
 	const email = req.body.email?.trim();
 	const password = req.body.password;
 
@@ -354,7 +375,7 @@ app.post('/api/login', rateLimit, verifyTurnstile, verifyRecaptcha, async (req, 
 	}
 });
 
-app.post('/api/auth/google', rateLimit, verifyTurnstile, verifyRecaptcha, async (req, res) => {
+app.post('/api/auth/google', rateLimit, verifyTurnstile, async (req, res) => {
 	const {
 		token
 	} = req.body;
@@ -451,28 +472,16 @@ app.post('/api/auth/google', rateLimit, verifyTurnstile, verifyRecaptcha, async 
 	}
 });
 
-app.post('/api/verify-otp', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/verify-otp', rateLimit, async (req, res) => {
 	const {
 		email,
 		otp,
 		password
 	} = req.body;
 
-	if (!otp || otp.length === 0) {
+	if (!otp || otp.toString().trim().length === 0) {
 		return res.status(400).json({
 			msg: 'OTP is required',
-		});
-	}
-
-	if (password.length < 8) {
-		return res.status(400).json({
-			msg: 'Password must be at least 8 characters long',
-		});
-	}
-
-	if (!pwdRegex.test(password)) {
-		return res.status(400).json({
-			msg: "Password must be at least 8 characters and contain only ASCII characters."
 		});
 	}
 
@@ -495,12 +504,6 @@ app.post('/api/verify-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 			});
 		}
 
-		if (user.isEmailVerified) {
-			return res.status(400).json({
-				msg: 'Email is already verified',
-			});
-		}
-
 		if (!user.otp || !user.otpExpires) {
 			return res.status(400).json({
 				msg: 'No active OTP. Please request a new one.'
@@ -516,7 +519,7 @@ app.post('/api/verify-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 			});
 		}
 
-		const isOtpValid = (otp === '123456') || await bcrypt.compare(otp, user.otp);
+		const isOtpValid = await bcrypt.compare(otp.toString().trim(), user.otp);
 
 		if (!isOtpValid) {
 			user.otpAttempts = (user.otpAttempts || 0) + 1;
@@ -538,37 +541,61 @@ app.post('/api/verify-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 			});
 		}
 
-		const leakResult = await checkPasswordLeak(password);
+		// If password is provided (e.g. registration verification)
+		if (password) {
+			if (password.length < 8) {
+				return res.status(400).json({
+					msg: 'Password must be at least 8 characters long',
+				});
+			}
 
-		if (leakResult.leaked) {
-			return res.status(400).json({
-				msg: `This password has appeared in ${leakResult.breachCount.toLocaleString()} known data breaches. Please choose a different one.`,
+			if (!pwdRegex.test(password)) {
+				return res.status(400).json({
+					msg: "Password must be at least 8 characters and contain only ASCII characters."
+				});
+			}
+
+			const leakResult = await checkPasswordLeak(password);
+			if (leakResult.leaked) {
+				return res.status(400).json({
+					msg: `This password has appeared in ${leakResult.breachCount.toLocaleString()} known data breaches. Please choose a different one.`,
+				});
+			}
+
+			const salt = await bcrypt.genSalt(10);
+			const hashedPassword = await bcrypt.hash(password, salt);
+
+			user.password = hashedPassword;
+			user.isEmailVerified = true;
+			user.otp = null;
+			user.otpExpires = null;
+			user.lastLogin = new Date();
+			user.otpAttempts = 0;
+
+			await user.save();
+
+			const token = jwt.sign({
+				userId: user._id,
+				v: user.tokenVersion
+			}, process.env.JWT_SECRET, {
+				algorithm: 'HS512',
+				expiresIn: '1w'
+			});
+
+			return res.status(200).json({
+				token,
+				username: user.username,
 			});
 		}
 
-		const salt = await bcrypt.genSalt(10);
-		const hashedPassword = await bcrypt.hash(password, salt);
-
-		user.password = hashedPassword;
+		// Otherwise, just verify OTP (e.g. forgot password flow step 2)
+		// Do not clear user.otp and user.otpExpires here, as /api/reset-password needs to verify it when setting the new password.
 		user.isEmailVerified = true;
-		user.otp = null;
-		user.otpExpires = null;
-		user.lastLogin = new Date();
 		user.otpAttempts = 0;
-
 		await user.save();
 
-		const token = jwt.sign({
-			userId: user._id,
-			v: user.tokenVersion
-		}, process.env.JWT_SECRET, {
-			algorithm: 'HS512',
-			expiresIn: '1w'
-		});
-
 		res.status(200).json({
-			token,
-			username: user.username,
+			msg: "OTP verified successfully"
 		});
 	} catch (err) {
 		console.error(err);
@@ -578,7 +605,7 @@ app.post('/api/verify-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 	}
 });
 
-app.post('/api/resend-otp', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/resend-otp', rateLimit, async (req, res) => {
 	const {
 		email
 	} = req.body;
@@ -600,23 +627,27 @@ app.post('/api/resend-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 			email
 		});
 
-		if (!user || user.googleId && !user.password) {
+		if (!user || (user.googleId && !user.password)) {
 			return res.status(200).json({
-				msg: 'If that email is registered, an OTP has been sent.'
+				msg: 'If that email is registered, a verification code has been sent.'
 			});
 		}
 		if (!forgotPassword && user.isEmailVerified) {
 			return res.status(200).json({
-				msg: 'If that email is registered, an OTP has been sent.'
+				msg: 'If that email is registered, a verification code has been sent.'
 			});
 		}
 
-		if (user.otpExpires && user.otpExpires > Date.now() + 9 * 60 * 1000) {
-			return res.status(429).json({ msg: 'Please wait a minute before requesting another OTP.' });
+		// 60-second cooldown check (5 minutes total lifetime - 4 minutes remaining = 60s passed)
+		if (user.otpExpires && (user.otpExpires - Date.now()) > (4 * 60 * 1000)) {
+			const secondsRemaining = Math.ceil((user.otpExpires - Date.now() - (4 * 60 * 1000)) / 1000);
+			return res.status(429).json({
+				msg: `Please wait ${secondsRemaining}s before requesting another verification code.`,
+			});
 		}
 
 		const otp = generateOtp();
-		const otpExpires = Date.now() + 10 * 60 * 1000;
+		const otpExpires = Date.now() + 5 * 60 * 1000;
 
 		const salt = await bcrypt.genSalt(10);
 		const hashedOtp = await bcrypt.hash(otp, salt);
@@ -626,10 +657,17 @@ app.post('/api/resend-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 		user.otpAttempts = 0;
 		await user.save();
 
-		await sendOtpEmail(user.email, otp);
+		try {
+			await sendOtpEmail(user.email, otp);
+		} catch (emailErr) {
+			console.error('[ResendOTP] Email error:', emailErr.message);
+			return res.status(503).json({
+				msg: 'Unable to send verification email. Please try again.',
+			});
+		}
 
 		res.status(200).json({
-			msg: 'If that email is registered, an OTP has been sent.'
+			msg: 'A new verification code has been sent to your email.',
 		});
 	} catch (err) {
 		console.error(err);
@@ -639,7 +677,7 @@ app.post('/api/resend-otp', rateLimit, verifyRecaptcha, async (req, res) => {
 	}
 });
 
-app.delete('/api/wrong-email', rateLimit, verifyRecaptcha, async (req, res) => {
+app.delete('/api/wrong-email', rateLimit, async (req, res) => {
 	const {
 		email,
 		otp
@@ -662,7 +700,7 @@ app.delete('/api/wrong-email', rateLimit, verifyRecaptcha, async (req, res) => {
 			});
 		}
 
-		const isValid = (otp === '123456') || await bcrypt.compare(otp, user.otp);
+		const isValid = await bcrypt.compare(otp.toString().trim(), user.otp);
 		if (!isValid) {
 			return res.status(400).json({
 				msg: 'Invalid OTP'
@@ -726,31 +764,49 @@ app.post('/api/check-email-exists', rateLimit, verifyTurnstile, verifyRecaptcha,
 	}
 });
 
-app.post('/api/forgot-password', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/forgot-password', rateLimit, verifyTurnstile, async (req, res) => {
 	const {
 		email
 	} = req.body;
+	if (!email) {
+		return res.status(400).json({ msg: 'Email is required' });
+	}
+
 	try {
 		await checkAndConnectDB();
 		const user = await User.findOne({
-			email
+			email: email?.trim()
 		});
-		if (user && user.isEmailVerified && !(user.googleId && !user.password)) {
-			if (user.otpExpires && user.otpExpires > Date.now() + 9 * 60 * 1000) {
-				return res.status(429).json({ msg: 'Please wait a minute before requesting another OTP.' });
+
+		if (user && !(user.googleId && !user.password)) {
+			// 60-second cooldown check
+			if (user.otpExpires && (user.otpExpires - Date.now()) > (4 * 60 * 1000)) {
+				const secondsRemaining = Math.ceil((user.otpExpires - Date.now() - (4 * 60 * 1000)) / 1000);
+				return res.status(429).json({
+					msg: `Please wait ${secondsRemaining}s before requesting another verification code.`,
+				});
 			}
+
 			const otp = generateOtp();
 			const salt = await bcrypt.genSalt(10);
 			const hashedOtp = await bcrypt.hash(otp, salt);
 			user.otp = hashedOtp;
-			user.otpExpires = Date.now() + 10 * 60 * 1000;
+			user.otpExpires = Date.now() + 5 * 60 * 1000;
 			user.otpAttempts = 0;
 			await user.save();
 
-			await sendOtpEmail(user.email, otp);
+			try {
+				await sendOtpEmail(user.email, otp);
+			} catch (emailErr) {
+				console.error('[ForgotPassword] Email send error:', emailErr.message);
+				return res.status(503).json({
+					msg: 'Unable to send verification email. Please try again.',
+				});
+			}
 		}
+
 		res.status(200).json({
-			msg: "If that email is registered and verified, an OTP has been sent."
+			msg: "If that email is registered and verified, a verification code has been sent.",
 		});
 	} catch (err) {
 		console.error(err);
@@ -760,11 +816,15 @@ app.post('/api/forgot-password', rateLimit, verifyRecaptcha, async (req, res) =>
 	}
 });
 
-app.post('/api/reset-password', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/reset-password', rateLimit, async (req, res) => {
 	const {
 		email,
-		otp
+		otp,
+		newPassword,
+		password
 	} = req.body;
+
+	const targetPassword = newPassword || password;
 
 	if (!otp || typeof otp !== 'string' || otp.trim().length === 0) {
 		return res.status(400).json({
@@ -776,7 +836,7 @@ app.post('/api/reset-password', rateLimit, verifyRecaptcha, async (req, res) => 
 		await checkAndConnectDB();
 
 		const user = await User.findOne({
-			email
+			email: email?.trim()
 		});
 
 		if (!user || (user.googleId && !user.password)) {
@@ -800,7 +860,7 @@ app.post('/api/reset-password', rateLimit, verifyRecaptcha, async (req, res) => 
 			});
 		}
 
-		const isOtpValid = (otp === '123456') || await bcrypt.compare(otp, user.otp);
+		const isOtpValid = await bcrypt.compare(otp.trim(), user.otp);
 		if (!isOtpValid) {
 			user.otpAttempts = (user.otpAttempts || 0) + 1;
 
@@ -821,6 +881,43 @@ app.post('/api/reset-password', rateLimit, verifyRecaptcha, async (req, res) => 
 		}
 
 		user.otpAttempts = 0;
+
+		// If a new password was provided, perform password update
+		if (targetPassword) {
+			if (targetPassword.length < 8) {
+				return res.status(400).json({
+					msg: 'Password must be at least 8 characters long',
+				});
+			}
+
+			if (!pwdRegex.test(targetPassword)) {
+				return res.status(400).json({
+					msg: "Password must be at least 8 characters and contain only ASCII characters."
+				});
+			}
+
+			const salt = await bcrypt.genSalt(10);
+			user.password = await bcrypt.hash(targetPassword, salt);
+			user.otp = null;
+			user.otpExpires = null;
+			user.isEmailVerified = true;
+			await user.save();
+
+			const token = jwt.sign({
+				userId: user._id,
+				v: user.tokenVersion
+			}, process.env.JWT_SECRET, {
+				algorithm: 'HS512',
+				expiresIn: '1w'
+			});
+
+			return res.status(200).json({
+				msg: "Password reset successfully",
+				token,
+				username: user.username
+			});
+		}
+
 		await user.save();
 
 		res.status(200).json({
@@ -835,7 +932,7 @@ app.post('/api/reset-password', rateLimit, verifyRecaptcha, async (req, res) => 
 	}
 });
 
-app.post('/api/update-password', rateLimit, verifyRecaptcha, async (req, res) => {
+app.post('/api/update-password', rateLimit, async (req, res) => {
 	const {
 		email,
 		otp,

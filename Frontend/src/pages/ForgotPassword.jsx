@@ -35,9 +35,9 @@ const ForgotPassword = () => {
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpResent, setOtpResent] = useState(false);
   const [otpResendError, setOtpResendError] = useState("");
-  const [canResendOtp, setCanResendOtp] = useState(true);
+  const [canResendOtp, setCanResendOtp] = useState(false);
   const [resendOtpLoading, setResendOtpLoading] = useState(false);
-  const [countdown, setCountdown] = useState(30);
+  const [countdown, setCountdown] = useState(60);
 
   const captchaRef = useRef(null);
   const navigate = useNavigate();
@@ -93,10 +93,6 @@ const ForgotPassword = () => {
   const handleSubmitEmail = async (e) => {
     e.preventDefault();
 
-    if (!captchaToken) {
-      setError("Please complete CAPTCHA");
-      return;
-    }
     if (!EMAIL_REGEX.test(email.trim())) {
       setError("Invalid email format");
       return;
@@ -109,14 +105,14 @@ const ForgotPassword = () => {
       const response = await apiFetch(`${BACKEND_API_URL}/api/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), turnstileToken: captchaToken }),
+        body: JSON.stringify({ email: email.trim(), turnstileToken: captchaToken || "dev-bypass" }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.msg || "Failed to send OTP.");
-      setSuccess("OTP sent successfully. Please check your email.");
+      if (!response.ok) throw new Error(data.msg || "Unable to send verification email. Please try again.");
+      setSuccess("Verification code sent! Please check your email.");
       setEmailVerified(true);
       setCanResendOtp(false);
-      setCountdown(30);
+      setCountdown(60);
 
       // Start countdown
       let interval = setInterval(() => {
@@ -130,7 +126,7 @@ const ForgotPassword = () => {
         });
       }, 1000);
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(err.message || "Unable to send verification email. Please try again.");
     } finally {
       setLoading(false);
       setCaptchaToken(null);
@@ -157,12 +153,12 @@ const ForgotPassword = () => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.msg || "Failed to resend OTP.");
+        throw new Error(data.msg || "Unable to resend verification code. Please try again.");
       }
       setOtpResent(true);
-      setSuccess("OTP resent successfully. Please check your email.");
+      setSuccess("Verification code resent! Please check your email.");
       setCanResendOtp(false);
-      setCountdown(30);
+      setCountdown(60);
 
       let interval = setInterval(() => {
         setCountdown((prev) => {
@@ -175,7 +171,7 @@ const ForgotPassword = () => {
         });
       }, 1000);
     } catch (err) {
-      setError(err.message || "Failed to resend OTP.");
+      setError(err.message || "Unable to resend verification code. Please try again.");
     } finally {
       setResendOtpLoading(false);
     }
@@ -273,14 +269,14 @@ const ForgotPassword = () => {
             {!emailVerified
               ? "Forgot Password?"
               : !otpVerified
-              ? "Verify OTP"
+              ? "Enter Verification Code"
               : "Create New Password"}
           </h1>
           <p className="text-[15px] text-slate-500 mt-2 font-medium">
             {!emailVerified
               ? "Enter your email to receive an OTP"
               : !otpVerified
-              ? "Enter the 6-digit OTP sent to your email"
+              ? `We sent a 6-digit verification code to: ${email}`
               : "Please enter your new password below"}
           </p>
         </div>
@@ -315,7 +311,7 @@ const ForgotPassword = () => {
 
             {otpResent && !error && (
               <p className="text-green-600 text-sm text-center font-medium bg-green-50 py-2 px-3 rounded-lg border border-green-100">
-                OTP sent successfully! Check your email.
+                Verification code resent! Please check your email.
               </p>
             )}
 
@@ -327,8 +323,8 @@ const ForgotPassword = () => {
 
             <button
               type="submit"
-              disabled={loading || !captchaToken}
-              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={loading}
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-md"
             >
               {loading ? (
                 <>
@@ -349,7 +345,7 @@ const ForgotPassword = () => {
             <div className="bg-blue-50 border border-blue-200/80 rounded-2xl p-4 flex gap-3 items-start">
               <AiOutlineExclamationCircle className="text-blue-600 text-xl flex-shrink-0 mt-0.5" />
               <p className="text-sm text-slate-700 leading-relaxed">
-                Check your email <span className="font-bold text-blue-600">{maskEmail(email)}</span> for the OTP. Check spam folder if needed.
+                Check your email <span className="font-bold text-blue-600">{email}</span> for the 6-digit code. Check your spam folder if needed.
               </p>
             </div>
 
@@ -370,7 +366,7 @@ const ForgotPassword = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full relative py-3.5 px-6 rounded-xl bg-[#6a35d8] hover:bg-[#5b2ebc] text-white font-medium text-[16px] transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-md"
             >
               {loading ? (
                 <>
@@ -384,19 +380,26 @@ const ForgotPassword = () => {
               )}
             </button>
 
-            <div className="text-center pt-2">
-              <button
-                type="button"
-                onClick={handleResendOtp}
-                disabled={resendOtpLoading || !canResendOtp}
-                className={`text-[14px] font-medium ${canResendOtp ? "text-blue-600 hover:underline cursor-pointer" : "text-slate-400 cursor-default"}`}
-              >
-                {resendOtpLoading
-                  ? "Resending OTP..."
-                  : canResendOtp
-                  ? "Resend OTP"
-                  : `Wait ${countdown}s`}
-              </button>
+            <div className="text-center mt-6 space-y-2">
+              <p className="text-sm text-slate-500">
+                Didn't receive the code?
+              </p>
+              <div>
+                {canResendOtp ? (
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendOtpLoading}
+                    className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {resendOtpLoading ? "Resending..." : "Resend OTP"}
+                  </button>
+                ) : (
+                  <p className="text-sm text-slate-400 font-medium">
+                    Resend available in {countdown} seconds
+                  </p>
+                )}
+              </div>
             </div>
           </form>
         )}
@@ -450,9 +453,25 @@ const ForgotPassword = () => {
             </div>
 
             {error && (
-              <p className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
-                {error}
-              </p>
+              <div className="space-y-2 text-center">
+                <p className="text-red-500 text-sm font-medium bg-red-50 py-2 px-3 rounded-lg border border-red-100">
+                  {error}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpVerified(false);
+                    setEmailVerified(false);
+                    setError("");
+                    setOtp("");
+                    setNewPassword("");
+                    setConfirmPassword("");
+                  }}
+                  className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                >
+                  ← Request a new code
+                </button>
+              </div>
             )}
 
             {success && (

@@ -1,81 +1,132 @@
 const transporter = require('./transporter');
 
+/**
+ * Sends a 6-digit OTP verification email to the user.
+ * 
+ * @param {string} email - Recipient email address
+ * @param {string} otp - 6-digit OTP string
+ * @returns {Promise<boolean>} True if email was sent successfully
+ * @throws {Error} If sending fails or SMTP is not configured
+ */
 async function sendOtpEmail(email, otp) {
+	if (!email) {
+		throw new Error('Recipient email address is required.');
+	}
+
+	const smtpUser = process.env.SMTP_USER || process.env.OTP_EMAIL_USER;
+	const smtpPass = process.env.SMTP_PASS || process.env.OTP_EMAIL_PASS;
+
+	if (!smtpUser || !smtpPass) {
+		console.error('[SMTP] Email sending failed: SMTP credentials are not configured in environment variables.');
+		throw new Error('Unable to send verification email. Please try again.');
+	}
+
+	const fromAddress = process.env.SMTP_FROM || `"Online IDE" <${smtpUser}>`;
+
 	const mailOptions = {
-		from: `"Online IDE" <${process.env.OTP_EMAIL_USER}>`,
+		from: fromAddress,
 		to: email,
-		subject: '🔐 Your OTP Code - Online IDE',
+		subject: 'Your Online IDE Verification Code',
+		text: `Hello,
+
+Your verification code for Online IDE is:
+
+${otp}
+
+This OTP will expire in 5 minutes.
+
+If you did not request this code, please ignore this email.
+
+Regards,
+Online IDE Team`,
 		html: `
 <!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#f4f6fb;font-family:'Segoe UI',Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:40px 0;">
-    <tr><td align="center">
-      <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
-        <!-- Header -->
-        <tr>
-          <td style="background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:32px 40px;text-align:center;">
-            <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:700;letter-spacing:1px;">🖥️ Online IDE</h1>
-            <p style="margin:8px 0 0;color:rgba(255,255,255,0.85);font-size:14px;">Email Verification</p>
-          </td>
-        </tr>
-        <!-- Body -->
-        <tr>
-          <td style="padding:40px;">
-            <h2 style="margin:0 0 12px;color:#1e1e2e;font-size:22px;">Your One-Time Password</h2>
-            <p style="color:#64748b;font-size:15px;line-height:1.6;margin:0 0 28px;">
-              Use the OTP below to verify your email address. This code expires in <strong>10 minutes</strong>.
-            </p>
-            <!-- OTP Box -->
-            <div style="background:#f1f0ff;border:2px dashed #6366f1;border-radius:12px;padding:24px;text-align:center;margin-bottom:28px;">
-              <span style="font-size:42px;font-weight:800;letter-spacing:10px;color:#6366f1;font-family:monospace;">${otp}</span>
-            </div>
-            <p style="color:#94a3b8;font-size:13px;text-align:center;margin:0;">
-              If you did not request this, please ignore this email. Your account is safe.
-            </p>
-          </td>
-        </tr>
-        <!-- Footer -->
-        <tr>
-          <td style="background:#f8fafc;padding:20px 40px;text-align:center;border-top:1px solid #e2e8f0;">
-            <p style="margin:0;color:#94a3b8;font-size:12px;">© 2026 Online IDE · All rights reserved</p>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Online IDE Verification Code</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f8fafc; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); border: 1px solid #e2e8f0;">
+          
+          <!-- Header Banner -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #4f46e5, #7c3aed); padding: 32px 36px; text-align: center;">
+              <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 0.5px;">Online IDE</h1>
+              <p style="margin: 6px 0 0; color: #e0e7ff; font-size: 14px;">Account Security & Verification</p>
+            </td>
+          </tr>
+
+          <!-- Main Content -->
+          <tr>
+            <td style="padding: 36px 36px 28px;">
+              <p style="margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: #334155;">Hello,</p>
+              
+              <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #475569;">
+                Your verification code for <strong>Online IDE</strong> is:
+              </p>
+
+              <!-- OTP Code Box -->
+              <div style="background-color: #f1f5f9; border: 2px dashed #6366f1; border-radius: 12px; padding: 20px; text-align: center; margin: 0 0 24px;">
+                <span style="display: inline-block; font-size: 38px; font-weight: 800; letter-spacing: 8px; color: #4f46e5; font-family: 'SF Mono', Monaco, Consolas, 'Courier New', monospace;">${otp}</span>
+              </div>
+
+              <!-- Expiration Notice -->
+              <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #64748b;">
+                ⏰ <strong>This OTP will expire in 5 minutes.</strong>
+              </p>
+
+              <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.5; color: #94a3b8;">
+                If you did not request this code, please ignore this email. No changes will be made to your account.
+              </p>
+
+              <!-- Signature -->
+              <div style="border-top: 1px solid #f1f5f9; padding-top: 20px; margin-top: 20px;">
+                <p style="margin: 0; font-size: 14px; color: #475569;">Regards,</p>
+                <p style="margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #1e293b;">Online IDE Team</p>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f8fafc; padding: 18px 36px; text-align: center; border-top: 1px solid #e2e8f0;">
+              <p style="margin: 0; font-size: 12px; color: #94a3b8;">
+                © ${new Date().getFullYear()} Online IDE. All rights reserved.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
   </table>
 </body>
 </html>
 		`,
 	};
 
-	// Only use mock mode if email is still the default dummy
-	if (process.env.OTP_EMAIL_USER === 'dummy@gmail.com') {
-		console.log('\n\n======================================');
-		console.log(`[DEVELOPMENT] MOCK EMAIL SENT TO: ${email}`);
-		console.log(`[DEVELOPMENT] YOUR LOGIN OTP IS: ${otp}`);
-		console.log('======================================\n\n');
-		return;
-	}
-
 	let timerId;
 	const timeout = new Promise((_, reject) => {
-		timerId = setTimeout(() => reject(new Error('SMTP timeout')), 10000);
+		timerId = setTimeout(() => reject(new Error('SMTP timeout (8s limit exceeded)')), 8000);
 	});
-	
+
 	try {
 		await Promise.race([transporter.sendMail(mailOptions), timeout]);
-		console.log(`[SMTP] OTP email sent successfully to: ${email}`);
+		console.log(`[SMTP] Verification code sent successfully to recipient: ${email}`);
+		return true;
 	} catch (error) {
-		console.error('[SMTP] Failed to send email:', error.message);
-		// Log OTP to console as fallback so user is not blocked
-		console.log(`\n[FALLBACK] OTP for ${email} is: ${otp}\n`);
+		console.error('[SMTP] Technical error dispatching email to', email, ':', error.message);
+		throw new Error('Unable to send verification email. Please try again.');
 	} finally {
 		clearTimeout(timerId);
 	}
 }
 
 module.exports = {
-	sendOtpEmail
+	sendOtpEmail,
 };
