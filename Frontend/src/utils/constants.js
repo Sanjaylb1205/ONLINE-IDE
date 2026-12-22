@@ -73,19 +73,20 @@ export const generateShareMessage = (shareUrl) => {
  */
 const resolveApiUrl = (envVar, proxyPath, defaultLocalUrl) => {
   const envUrl = (envVar || "").trim().replace(/\/+$/, "");
+  const isEnvLocal =
+    !envUrl ||
+    envUrl.includes("localhost") ||
+    envUrl.includes("127.0.0.1");
 
+  // Always prefer an explicitly configured non-local production URL (e.g., Railway / Render / custom domain)
+  if (!isEnvLocal) {
+    return envUrl;
+  }
+
+  // In local dev / tunnel / mobile LAN access (when envUrl is empty or localhost),
+  // route through Vite's reverse proxy relative to origin.
   if (typeof window !== "undefined" && window.location?.origin) {
-    const hostname = window.location.hostname;
-    const isLocalhost =
-      hostname === "localhost" ||
-      hostname === "127.0.0.1" ||
-      hostname === "[::1]";
-
-    // If client is on mobile / network IP / tunnel, or if envUrl is localhost/empty:
-    // Always use Vite reverse proxy relative to origin so external devices can reach the backend.
-    if (!isLocalhost || !envUrl || envUrl.includes("localhost") || envUrl.includes("127.0.0.1")) {
-      return `${window.location.origin}${proxyPath}`;
-    }
+    return `${window.location.origin}${proxyPath}`;
   }
 
   return envUrl || defaultLocalUrl;

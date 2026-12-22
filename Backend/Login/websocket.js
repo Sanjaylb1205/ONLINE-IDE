@@ -3,6 +3,14 @@ const executionManager = require('./ExecutionManager');
 const crypto = require('crypto');
 const url = require('url');
 
+function safeSend(ws, payload) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+            ws.send(JSON.stringify(payload));
+        } catch (_) {}
+    }
+}
+
 function setupWebSocketServer(server) {
     const wss = new WebSocket.Server({ noServer: true });
 
@@ -28,42 +36,62 @@ function setupWebSocketServer(server) {
             try {
                 data = JSON.parse(message);
             } catch (e) {
+                safeSend(ws, { type: 'stderr', data: 'Invalid request payload.\r\n' });
+                safeSend(ws, { type: 'exit', code: 1, status: 'Bad Request' });
                 return;
             }
 
             if (data.type === 'start' || data.type === 'execute') {
                 const { language, code, stdin } = data;
-                
+
+                // Prevent overlapping executions on the same socket
+                if (currentExecutionId) {
+                    executionManager.killProcess(currentExecutionId);
+                    currentExecutionId = null;
+                }
+
+                if (typeof language !== 'string' || !language.trim() || typeof code !== 'string' || !code.trim()) {
+                    safeSend(ws, { type: 'stderr', data: 'Error: Language and non-empty source code are required.\r\n' });
+                    safeSend(ws, { type: 'exit', code: 1, status: 'Bad Request' });
+                    return;
+                }
+
                 currentExecutionId = crypto.randomUUID();
-                ws.send(JSON.stringify({ type: 'started' }));
+                const execId = currentExecutionId;
+                safeSend(ws, { type: 'started' });
 
                 try {
-                    await executionManager.execute(currentExecutionId, language, code, stdin, ws);
+                    await executionManager.execute(execId, language, code, stdin || '', ws);
                 } catch (err) {
-                    console.error("Execution Error:", err);
-                    ws.send(JSON.stringify({ 
-                        type: 'stderr', 
-                        data: `\nExecution failed: ${err.message}\n` 
-                    }));
-                    ws.send(JSON.stringify({ type: 'exit', code: 1, status: 'Error' }));
+                    console.error(`[execute-ws] Execution Error [${language}]:`, err);
+                    safeSend(ws, {
+                        type: 'stderr',
+                        data: `\r\nExecution failed: ${err.message}\r\n`
+                    });
+                    safeSend(ws, { type: 'exit', code: 1, status: 'Error' });
+                } finally {
+                    if (currentExecutionId === execId) {
+                        currentExecutionId = null;
+                    }
                 }
             } else if (data.type === 'stdin') {
-                if (currentExecutionId) {
+                if (currentExecutionId && typeof data.data === 'string') {
                     executionManager.writeStdin(currentExecutionId, data.data);
                 }
             } else if (data.type === 'stop') {
                 if (currentExecutionId) {
                     executionManager.killProcess(currentExecutionId);
-                    ws.send(JSON.stringify({ type: 'stderr', data: '\n[Process terminated]\n' }));
-                    ws.send(JSON.stringify({ type: 'exit', code: null, status: 'Terminated' }));
+                    safeSend(ws, { type: 'stderr', data: '\r\n[Process terminated]\r\n' });
+                    safeSend(ws, { type: 'exit', code: null, status: 'Terminated' });
                     currentExecutionId = null;
                 }
             }
         });
-        
+
         ws.on('close', () => {
             if (currentExecutionId) {
                 executionManager.killProcess(currentExecutionId);
+                currentExecutionId = null;
             }
         });
 
@@ -74,4 +102,3 @@ function setupWebSocketServer(server) {
 }
 
 module.exports = setupWebSocketServer;
-

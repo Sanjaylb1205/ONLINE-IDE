@@ -100,6 +100,8 @@ const CodeEditor = ({
   const xtermInstanceRef = useRef(null);
   const wsRef = useRef(null);
   const inputBufferRef = useRef("");
+  const execTimeoutRef = useRef(null);
+  const isRunningRef = useRef(false);
 
   const navigate = useNavigate();
 
@@ -308,22 +310,20 @@ const CodeEditor = ({
   const runCode = async () => {
     const activeCode = (editorRef.current ? editorRef.current.getValue() : code) || "";
     if (activeCode.trim().length === 0) return;
-    if (loadingActionRun === "run") return;
+    if (loadingActionRun === "run" || isRunningRef.current) return;
 
     const activeInput = (inputCode !== undefined && inputCode !== null && inputCode !== "")
       ? inputCode
       : (sessionStorage.getItem(inputStorageKey) || "");
 
-    abortControllerRef.current = new AbortController();
-
     const Swal = await getSwal();
 
-    if (activeCode.trim().length > MAX_SIZE) {
+    if (activeCode.length > MAX_SIZE) {
       return Swal.fire({
         title: "Error",
         text: `The ${
           language.charAt(0).toUpperCase() + language.slice(1)
-        } code exceeds the maximum allowed size of 500 KB.`,
+        } code exceeds the maximum allowed size of 5 MB.`,
         icon: "error",
         confirmButtonText: "OK",
       });
@@ -334,173 +334,219 @@ const CodeEditor = ({
       return;
     }
 
+    isRunningRef.current = true;
+    abortControllerRef.current = new AbortController();
     setIsEditorReadOnly(true);
     setLoadingActionRun("run");
     setisDownloadBtnPressed(true);
+    setOutput("");
 
-    if (xtermInstanceRef.current) {
-        xtermInstanceRef.current.terminal.clear();
-        xtermInstanceRef.current.terminal.write(`\x1b[32m$ Running ${language} code...\x1b[0m\r\n`);
-        xtermInstanceRef.current.terminal.focus();
+    if (execTimeoutRef.current) {
+      clearTimeout(execTimeoutRef.current);
+      execTimeoutRef.current = null;
     }
 
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsHost = BACKEND_API_URL.replace(/^http(s)?:\/\//, '');
-    const baseWsUrl = BACKEND_API_URL.replace('http://', 'ws://').replace('https://', 'wss://');
+    if (xtermInstanceRef.current) {
+      xtermInstanceRef.current.terminal.clear();
+      xtermInstanceRef.current.terminal.write(`\x1b[32m$ Running ${language} code...\x1b[0m\r\n`);
+      try { xtermInstanceRef.current.terminal.focus(); } catch (_) {}
+    }
+
+    const baseWsUrl = BACKEND_API_URL.replace(/^http:\/\//i, 'ws://').replace(/^https:\/\//i, 'wss://');
     const finalWsUrl = `${baseWsUrl}/execute`;
-    
-    let execTimeoutId = null;
+
     let hasReceivedStdout = false;
     let hasReceivedStderr = false;
     let executionFinished = false;
+    let fallbackStarted = false;
+
+    const finalizeRun = () => {
+      if (execTimeoutRef.current) {
+        clearTimeout(execTimeoutRef.current);
+        execTimeoutRef.current = null;
+      }
+      isRunningRef.current = false;
+      setIsEditorReadOnly(false);
+      setLoadingActionRun(null);
+      setisDownloadBtnPressed(false);
+    };
 
     const runHttpFallback = async () => {
-        if (executionFinished) return;
-        executionFinished = true;
-        try {
-            if (xtermInstanceRef.current) {
-                xtermInstanceRef.current.terminal.write(`\x1b[33m[Connecting via HTTP execution fallback...]\x1b[0m\r\n`);
-            }
-            const res = await apiFetch(`${BACKEND_API_URL}/api/execute`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    language,
-                    code: activeCode,
-                    stdin: activeInput
-                })
-            });
-            const data = await res.json();
-            if (xtermInstanceRef.current) {
-                const term = xtermInstanceRef.current.terminal;
-                if (data.compile_output) {
-                    term.write(`\x1b[31m${data.compile_output.split('\n').join('\r\n')}\x1b[0m\r\n`);
-                }
-                if (data.stdout) {
-                    term.write(`${data.stdout.split('\n').join('\r\n')}\r\n`);
-                }
-                if (data.stderr) {
-                    term.write(`\x1b[31m${data.stderr.split('\n').join('\r\n')}\x1b[0m\r\n`);
-                }
-                if (!data.stdout && !data.stderr && !data.compile_output && data.exit_code === 0) {
-                    term.write(`\x1b[90m(Program executed successfully with no output)\x1b[0m\r\n`);
-                }
-                const exitCode = data.exit_code !== undefined ? data.exit_code : (data.code !== undefined ? data.code : 0);
-                const exitColor = exitCode === 0 ? '\x1b[32m' : '\x1b[33m';
-                const timeText = data.execution_time ? ` in ${data.execution_time}s` : '';
-                term.write(`\r\n${exitColor}[Process exited with code ${exitCode}${timeText}]\x1b[0m\r\n`);
-            }
-            setOutput(data.output || data.stdout || "");
-            if (isLoggedIn) {
-                await getRunCodeCount(language);
-            }
-        } catch (httpErr) {
-            if (xtermInstanceRef.current) {
-                xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution error: ${httpErr.message}]\x1b[0m\r\n`);
-            }
-        } finally {
-            setIsEditorReadOnly(false);
-            setLoadingActionRun(null);
-            setisDownloadBtnPressed(false);
+      if (executionFinished || fallbackStarted) return;
+      fallbackStarted = true;
+      executionFinished = true;
+      if (execTimeoutRef.current) {
+        clearTimeout(execTimeoutRef.current);
+        execTimeoutRef.current = null;
+      }
+      try {
+        if (xtermInstanceRef.current) {
+          xtermInstanceRef.current.terminal.write(`\x1b[33m[Connecting via HTTP execution fallback...]\x1b[0m\r\n`);
         }
+        const res = await apiFetch(`${BACKEND_API_URL}/api/execute`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: abortControllerRef.current?.signal,
+          body: JSON.stringify({
+            language,
+            code: activeCode,
+            stdin: activeInput
+          })
+        });
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = null;
+        }
+
+        if (!res.ok) {
+          const errMsg = data?.error || data?.stderr || `Server returned HTTP ${res.status}`;
+          if (xtermInstanceRef.current) {
+            xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution error: ${errMsg}]\x1b[0m\r\n`);
+          }
+          setOutput(errMsg);
+          return;
+        }
+
+        if (!data) {
+          throw new Error("Execution service returned an invalid response.");
+        }
+
+        if (xtermInstanceRef.current) {
+          const term = xtermInstanceRef.current.terminal;
+          if (data.stdout) {
+            term.write(`${data.stdout.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n')}`);
+            if (!data.stdout.endsWith('\n')) term.write('\r\n');
+          }
+          if (data.stderr) {
+            term.write(`\x1b[31m${data.stderr.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n')}\x1b[0m`);
+            if (!data.stderr.endsWith('\n')) term.write('\r\n');
+          } else if (data.compile_output) {
+            term.write(`\x1b[31m${data.compile_output.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n')}\x1b[0m`);
+            if (!data.compile_output.endsWith('\n')) term.write('\r\n');
+          }
+          const exitCode = data.exit_code !== undefined && data.exit_code !== null ? data.exit_code : (data.code !== undefined ? data.code : 0);
+          if (!data.stdout && !data.stderr && !data.compile_output && exitCode === 0) {
+            term.write(`\x1b[90m(Program executed successfully with no output)\x1b[0m\r\n`);
+          }
+          const statusText = data.status && data.status !== 'Accepted' && data.status !== 'Completed' ? ` [${data.status}]` : '';
+          const timeText = data.execution_time ? ` in ${data.execution_time}s` : '';
+          const memText = data.memory ? ` | Memory: ${Math.round(data.memory)}KB` : '';
+          const exitColor = exitCode === 0 ? '\x1b[32m' : '\x1b[33m';
+          term.write(`\r\n${exitColor}[Process exited with code ${exitCode}${statusText}${timeText}${memText}]\x1b[0m\r\n`);
+        }
+        setOutput(data.output || data.stdout || data.stderr || "");
+        if (isLoggedIn) {
+          try { await getRunCodeCount(language); } catch (_) {}
+        }
+      } catch (httpErr) {
+        if (httpErr.name === "AbortError") return;
+        if (xtermInstanceRef.current) {
+          xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution error: ${httpErr.message}]\x1b[0m\r\n`);
+        }
+        setOutput(`Execution error: ${httpErr.message}`);
+      } finally {
+        finalizeRun();
+      }
     };
 
     let ws = null;
     try {
-        ws = new WebSocket(finalWsUrl);
+      ws = new WebSocket(finalWsUrl);
     } catch (_) {
-        runHttpFallback();
-        return;
+      runHttpFallback();
+      return;
     }
     wsRef.current = ws;
     inputBufferRef.current = "";
-    setOutput(""); 
 
-    execTimeoutId = setTimeout(() => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-            try { ws.close(); } catch (_) {}
+    execTimeoutRef.current = setTimeout(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify({ type: 'stop' })); } catch (_) {}
+        try { ws.close(); } catch (_) {}
+      }
+      if (!executionFinished) {
+        executionFinished = true;
+        if (xtermInstanceRef.current) {
+          xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution timed out (40s)]\x1b[0m\r\n`);
         }
-        if (!executionFinished) {
-            executionFinished = true;
-            if (xtermInstanceRef.current) {
-                xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution timed out (35s)]\x1b[0m\r\n`);
-            }
-            setIsEditorReadOnly(false);
-            setLoadingActionRun(null);
-            setisDownloadBtnPressed(false);
-        }
-    }, 35000);
+        finalizeRun();
+      }
+    }, 40000);
 
     ws.onopen = () => {
-        ws.send(JSON.stringify({
-            type: 'start',
-            language: language,
-            code: activeCode,
-            stdin: activeInput
-        }));
+      ws.send(JSON.stringify({
+        type: 'start',
+        language: language,
+        code: activeCode,
+        stdin: activeInput
+      }));
     };
 
     ws.onmessage = async (event) => {
-        let msg;
-        try {
-            msg = JSON.parse(event.data);
-        } catch (_) {
-            return;
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch (_) {
+        return;
+      }
+      if (!xtermInstanceRef.current) return;
+      const term = xtermInstanceRef.current.terminal;
+
+      if (msg.type === 'stdout' || msg.type === 'stderr') {
+        if (msg.type === 'stdout') hasReceivedStdout = true;
+        if (msg.type === 'stderr') hasReceivedStderr = true;
+        let dataToFormat = String(msg.data || '').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
+
+        if (msg.type === 'stderr') {
+          dataToFormat = `\x1b[31m${dataToFormat}\x1b[0m`;
         }
-        if (!xtermInstanceRef.current) return;
-        const term = xtermInstanceRef.current.terminal;
 
-        if (msg.type === 'stdout' || msg.type === 'stderr') {
-            if (msg.type === 'stdout') hasReceivedStdout = true;
-            if (msg.type === 'stderr') hasReceivedStderr = true;
-            const lines = msg.data.split('\n');
-            let dataToFormat = lines.join('\r\n').replace(/\r\r\n/g, '\r\n');
-            
-            if (msg.type === 'stderr') {
-                dataToFormat = `\x1b[31m${dataToFormat}\x1b[0m`; // Red for stderr
-            }
-            
-            term.write(dataToFormat);
-            setOutput(prev => prev + msg.data);
-        } else if (msg.type === 'exit') {
-            executionFinished = true;
-            if (execTimeoutId) clearTimeout(execTimeoutId);
-
-            if (msg.code === 0 && !hasReceivedStdout && !hasReceivedStderr) {
-                term.write(`\x1b[90m(Program executed successfully with no output)\x1b[0m\r\n`);
-            }
-
-            const statusText = msg.status && msg.status !== 'Accepted' && msg.status !== 'Completed' ? ` [${msg.status}]` : '';
-            const timeText = msg.time ? ` in ${msg.time}s` : '';
-            const memText = msg.memory ? ` | Memory: ${Math.round(msg.memory)}KB` : '';
-            const exitColor = msg.code === 0 ? '\x1b[32m' : '\x1b[33m';
-            term.write(`\r\n${exitColor}[Process exited with code ${msg.code !== undefined ? msg.code : 0}${statusText}${timeText}${memText}]\x1b[0m\r\n`);
-            
-            setIsEditorReadOnly(false);
-            setLoadingActionRun(null);
-            setisDownloadBtnPressed(false);
-            
-            if (isLoggedIn) {
-               await getRunCodeCount(language);
-            }
+        term.write(dataToFormat);
+        setOutput(prev => prev + msg.data);
+      } else if (msg.type === 'exit') {
+        executionFinished = true;
+        if (execTimeoutRef.current) {
+          clearTimeout(execTimeoutRef.current);
+          execTimeoutRef.current = null;
         }
+
+        const exitCode = msg.code !== undefined && msg.code !== null ? msg.code : 0;
+        if (exitCode === 0 && !hasReceivedStdout && !hasReceivedStderr) {
+          term.write(`\x1b[90m(Program executed successfully with no output)\x1b[0m\r\n`);
+        }
+
+        const statusText = msg.status && msg.status !== 'Accepted' && msg.status !== 'Completed' ? ` [${msg.status}]` : '';
+        const timeText = msg.time ? ` in ${msg.time}s` : '';
+        const memText = msg.memory ? ` | Memory: ${Math.round(msg.memory)}KB` : '';
+        const exitColor = exitCode === 0 ? '\x1b[32m' : '\x1b[33m';
+        term.write(`\r\n${exitColor}[Process exited with code ${exitCode}${statusText}${timeText}${memText}]\x1b[0m\r\n`);
+
+        finalizeRun();
+
+        if (isLoggedIn) {
+          try { await getRunCodeCount(language); } catch (_) {}
+        }
+      }
     };
 
-    ws.onerror = (error) => {
-        if (execTimeoutId) clearTimeout(execTimeoutId);
-        // Fall back seamlessly to HTTP API execution
+    ws.onerror = () => {
+      if (!executionFinished && !hasReceivedStdout && !hasReceivedStderr) {
         runHttpFallback();
+      }
     };
 
     ws.onclose = () => {
-        if (execTimeoutId) clearTimeout(execTimeoutId);
-        if (!executionFinished && !hasReceivedStdout && !hasReceivedStderr) {
-            runHttpFallback();
-            return;
-        }
-        setIsEditorReadOnly(false);
-        setLoadingActionRun(null);
-        setisDownloadBtnPressed(false);
+      if (!executionFinished && !fallbackStarted && !hasReceivedStdout && !hasReceivedStderr) {
+        runHttpFallback();
+        return;
+      }
+      if (!executionFinished) {
+        executionFinished = true;
+        finalizeRun();
+      }
     };
   };
 
@@ -533,6 +579,10 @@ const CodeEditor = ({
   };
 
   const stopExecution = () => {
+    if (execTimeoutRef.current) {
+      clearTimeout(execTimeoutRef.current);
+      execTimeoutRef.current = null;
+    }
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -549,6 +599,7 @@ const CodeEditor = ({
     if (xtermInstanceRef.current && xtermInstanceRef.current.terminal) {
       xtermInstanceRef.current.terminal.write("\r\n\x1b[31m[Execution stopped by user]\x1b[0m\r\n");
     }
+    isRunningRef.current = false;
     setLoadingActionRun(null);
     setisDownloadBtnPressed(false);
     setIsEditorReadOnly(false);
