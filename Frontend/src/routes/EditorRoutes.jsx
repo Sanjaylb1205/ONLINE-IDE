@@ -142,13 +142,6 @@ const languages = [
       import("../samples/rust.rs?raw").then((module) => module.default),
   },
   {
-    path: "/elixir",
-    language: "elixir",
-    icon: SiElixir,
-    getSample: () =>
-      import("../samples/elixir.exs?raw").then((module) => module.default),
-  },
-  {
     path: "/go",
     language: "go",
     icon: FaGolang,
@@ -277,7 +270,25 @@ const EditorRoutes = ({ isDarkMode }) => (
       <Route path="/settings/:category" element={<LazyRoute element={<ProtectedRoute element={<Settings />} />} />} />
       <Route path="/help" element={<LazyRoute element={<ProtectedRoute element={<HelpSupport />} />} />} />
       <Route
+        path="/share/:shareId"
+        element={
+          <LazyRoute element={<ShareEditor isDarkMode={isDarkMode} />} />
+        }
+      />
+      <Route
+        path="/share/:language/:shareId"
+        element={
+          <LazyRoute element={<ShareEditor isDarkMode={isDarkMode} />} />
+        }
+      />
+      <Route
         path="/:shareId"
+        element={
+          <LazyRoute element={<ShareEditor isDarkMode={isDarkMode} />} />
+        }
+      />
+      <Route
+        path="/:language/:shareId"
         element={
           <LazyRoute element={<ShareEditor isDarkMode={isDarkMode} />} />
         }
@@ -290,7 +301,7 @@ const EditorRoutes = ({ isDarkMode }) => (
       />
       {languages.map(({ path, language, icon, getSample }) => (
         <Route
-          key={language}
+          key={path}
           path={path}
           element={
             <LazyRoute

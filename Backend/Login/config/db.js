@@ -1,39 +1,71 @@
 const mongoose = require('mongoose');
 
-let cached = globalThis.mongoose;
-
 const opts = {
-	bufferCommands: false,
-	serverSelectionTimeoutMS: 4000,
-	socketTimeoutMS: 8000,
-	connectTimeoutMS: 4000,
-	maxPoolSize: 5,
-	minPoolSize: 0,
-	maxIdleTimeMS: 10000,
+	serverSelectionTimeoutMS: 5000,
+	socketTimeoutMS: 45000,
+	connectTimeoutMS: 10000,
+	maxPoolSize: 10,
+	minPoolSize: 1,
+	maxIdleTimeMS: 60000,
+	retryWrites: true,
 };
 
-if (!cached) {
-	cached = globalThis.mongoose = {
-		conn: null,
-		promise: null
-	};
-}
+let connectionPromise = null;
 
 const checkAndConnectDB = async () => {
-	if (cached.conn) {
-		return cached.conn;
+	// 1: connected
+	if (mongoose.connection.readyState === 1) {
+		return mongoose.connection;
 	}
 
-	if (!cached.promise) {
-		cached.promise = mongoose.connect(process.env.MONGO_URI, opts)
-			.catch(err => {
-				cached.promise = null;
-				throw err;
-			});
+	// 2: connecting — wait for connection
+	if (mongoose.connection.readyState === 2) {
+		if (connectionPromise) {
+			try {
+				await connectionPromise;
+				if (mongoose.connection.readyState === 1) return mongoose.connection;
+			} catch (_) {}
+		}
+		// Await open event or brief timeout
+		await new Promise((resolve) => {
+			const onOpen = () => { cleanup(); resolve(); };
+			const onErr = () => { cleanup(); resolve(); };
+			const timer = setTimeout(() => { cleanup(); resolve(); }, 3000);
+			function cleanup() {
+				mongoose.connection.off('open', onOpen);
+				mongoose.connection.off('error', onErr);
+				clearTimeout(timer);
+			}
+			mongoose.connection.once('open', onOpen);
+			mongoose.connection.once('error', onErr);
+		});
+		if (mongoose.connection.readyState === 1) return mongoose.connection;
 	}
-	cached.conn = await cached.promise;
-	return cached.conn;
+
+	// Reconnect if disconnected (0) or disconnecting (3)
+	const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/online-ide';
+	connectionPromise = mongoose.connect(mongoUri, opts);
+	try {
+		await connectionPromise;
+		return mongoose.connection;
+	} catch (err) {
+		connectionPromise = null;
+		console.error('MongoDB connection attempt failed:', err.message);
+		throw err;
+	}
 };
+
+mongoose.connection.on('connected', () => {
+	console.log('MongoDB connection active (pool ready).');
+});
+
+mongoose.connection.on('disconnected', () => {
+	console.warn('MongoDB connection lost. Auto-reconnecting...');
+});
+
+mongoose.connection.on('error', (err) => {
+	console.error('MongoDB driver error:', err.message);
+});
 
 module.exports = {
 	checkAndConnectDB

@@ -11,6 +11,8 @@ import {
   BACKEND_API_URL,
   MAX_SIZE,
   getPublicShareUrl,
+  PUBLIC_APP_URL,
+  isPlaceholderDomain,
 } from "../utils/constants";
 import { useNavigate } from "react-router-dom";
 import {
@@ -30,6 +32,9 @@ import FastReplyPanel from "./FastReply/FastReplyPanel";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import { cleanMarkdownFences } from "../utils/cleanCode";
+import { getLanguageConfig, normalizeLanguageId, getLanguageDisplayName, getMonacoLanguageId } from "../utils/languages";
+import { showShareSuccessModal } from "../utils/shareModal";
 const CodeEditor = ({
   title,
   language,
@@ -51,6 +56,9 @@ const CodeEditor = ({
   
   const [inputCode, setInputCode] = useState(
     sessionStorage.getItem(inputStorageKey) || ""
+  );
+  const [showInputPanel, setShowInputPanel] = useState(
+    Boolean(sessionStorage.getItem(inputStorageKey))
   );
 
   const [isFastReplyOpen, setIsFastReplyOpen] = useState(false);
@@ -107,12 +115,12 @@ const CodeEditor = ({
   };
 
   useEffect(() => {
-    sessionStorage.setItem(`__${language}Code__`, code);
-  }, [code, language]);
+    sessionStorage.setItem(codeStorageKey, code);
+  }, [code, codeStorageKey]);
 
   useEffect(() => {
-    sessionStorage.setItem(`__${language}Output__`, output);
-  }, [output, language]);
+    sessionStorage.setItem(outputStorageKey, output);
+  }, [output, outputStorageKey]);
 
   useEffect(() => {
     const formattedTitle = title
@@ -131,18 +139,19 @@ const CodeEditor = ({
   }, [title, language]);
 
   useEffect(() => {
-    if (
-      !sessionStorage.getItem(codeStorageKey) &&
-      typeof defaultCode === "function"
-    ) {
-      defaultCode().then((resolvedCode) => {
-        setCode(resolvedCode);
-      });
-    } else if (
-      typeof defaultCode === "string" &&
-      !sessionStorage.getItem(codeStorageKey)
-    ) {
-      setCode(defaultCode);
+    if (typeof defaultCode === "function") {
+      if (!sessionStorage.getItem(codeStorageKey)) {
+        defaultCode().then((resolvedCode) => {
+          setCode(resolvedCode);
+        });
+      }
+    } else if (typeof defaultCode === "string" && defaultCode) {
+      const stored = sessionStorage.getItem(codeStorageKey);
+      if (stored !== null && stored !== undefined) {
+        setCode(stored);
+      } else {
+        setCode(defaultCode);
+      }
     }
   }, [defaultCode, codeStorageKey]);
 
@@ -254,15 +263,21 @@ const CodeEditor = ({
             
             term.onData(data => {
                 if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-                    if (data === '\r') {
+                    if (data === '\r' || data === '\n') {
                         term.write('\r\n');
-                        wsRef.current.send(JSON.stringify({ type: 'stdin', data: inputBufferRef.current + '\n' }));
+                        const toSend = (inputBufferRef.current || "") + '\n';
+                        wsRef.current.send(JSON.stringify({ type: 'stdin', data: toSend }));
                         inputBufferRef.current = "";
-                    } else if (data === '\u007f') { // Backspace
+                    } else if (data === '\u007f' || data === '\b') { // Backspace
                         if (inputBufferRef.current.length > 0) {
                             inputBufferRef.current = inputBufferRef.current.slice(0, -1);
                             term.write('\b \b');
                         }
+                    } else if (data.length > 1 && (data.includes('\r') || data.includes('\n'))) {
+                        const normalized = data.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+                        term.write(data.replace(/\n/g, '\r\n'));
+                        wsRef.current.send(JSON.stringify({ type: 'stdin', data: (inputBufferRef.current || "") + normalized }));
+                        inputBufferRef.current = "";
                     } else {
                         inputBufferRef.current += data;
                         term.write(data);
@@ -290,16 +305,20 @@ const CodeEditor = ({
     initTerminal();
   }, [showWebPreview]);
 
-
-
   const runCode = async () => {
-    if (code.trim().length === 0) return;
+    const activeCode = (editorRef.current ? editorRef.current.getValue() : code) || "";
+    if (activeCode.trim().length === 0) return;
+    if (loadingActionRun === "run") return;
+
+    const activeInput = (inputCode !== undefined && inputCode !== null && inputCode !== "")
+      ? inputCode
+      : (sessionStorage.getItem(inputStorageKey) || "");
 
     abortControllerRef.current = new AbortController();
 
     const Swal = await getSwal();
 
-    if (code.trim().length > MAX_SIZE) {
+    if (activeCode.trim().length > MAX_SIZE) {
       return Swal.fire({
         title: "Error",
         text: `The ${
@@ -322,6 +341,7 @@ const CodeEditor = ({
     if (xtermInstanceRef.current) {
         xtermInstanceRef.current.terminal.clear();
         xtermInstanceRef.current.terminal.write(`\x1b[32m$ Running ${language} code...\x1b[0m\r\n`);
+        xtermInstanceRef.current.terminal.focus();
     }
 
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -329,26 +349,110 @@ const CodeEditor = ({
     const baseWsUrl = BACKEND_API_URL.replace('http://', 'ws://').replace('https://', 'wss://');
     const finalWsUrl = `${baseWsUrl}/execute`;
     
-    const ws = new WebSocket(finalWsUrl);
+    let execTimeoutId = null;
+    let hasReceivedStdout = false;
+    let hasReceivedStderr = false;
+    let executionFinished = false;
+
+    const runHttpFallback = async () => {
+        if (executionFinished) return;
+        executionFinished = true;
+        try {
+            if (xtermInstanceRef.current) {
+                xtermInstanceRef.current.terminal.write(`\x1b[33m[Connecting via HTTP execution fallback...]\x1b[0m\r\n`);
+            }
+            const res = await apiFetch(`${BACKEND_API_URL}/api/execute`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    language,
+                    code: activeCode,
+                    stdin: activeInput
+                })
+            });
+            const data = await res.json();
+            if (xtermInstanceRef.current) {
+                const term = xtermInstanceRef.current.terminal;
+                if (data.compile_output) {
+                    term.write(`\x1b[31m${data.compile_output.split('\n').join('\r\n')}\x1b[0m\r\n`);
+                }
+                if (data.stdout) {
+                    term.write(`${data.stdout.split('\n').join('\r\n')}\r\n`);
+                }
+                if (data.stderr) {
+                    term.write(`\x1b[31m${data.stderr.split('\n').join('\r\n')}\x1b[0m\r\n`);
+                }
+                if (!data.stdout && !data.stderr && !data.compile_output && data.exit_code === 0) {
+                    term.write(`\x1b[90m(Program executed successfully with no output)\x1b[0m\r\n`);
+                }
+                const exitCode = data.exit_code !== undefined ? data.exit_code : (data.code !== undefined ? data.code : 0);
+                const exitColor = exitCode === 0 ? '\x1b[32m' : '\x1b[33m';
+                const timeText = data.execution_time ? ` in ${data.execution_time}s` : '';
+                term.write(`\r\n${exitColor}[Process exited with code ${exitCode}${timeText}]\x1b[0m\r\n`);
+            }
+            setOutput(data.output || data.stdout || "");
+            if (isLoggedIn) {
+                await getRunCodeCount(language);
+            }
+        } catch (httpErr) {
+            if (xtermInstanceRef.current) {
+                xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution error: ${httpErr.message}]\x1b[0m\r\n`);
+            }
+        } finally {
+            setIsEditorReadOnly(false);
+            setLoadingActionRun(null);
+            setisDownloadBtnPressed(false);
+        }
+    };
+
+    let ws = null;
+    try {
+        ws = new WebSocket(finalWsUrl);
+    } catch (_) {
+        runHttpFallback();
+        return;
+    }
     wsRef.current = ws;
     inputBufferRef.current = "";
     setOutput(""); 
+
+    execTimeoutId = setTimeout(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            try { ws.close(); } catch (_) {}
+        }
+        if (!executionFinished) {
+            executionFinished = true;
+            if (xtermInstanceRef.current) {
+                xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[Execution timed out (35s)]\x1b[0m\r\n`);
+            }
+            setIsEditorReadOnly(false);
+            setLoadingActionRun(null);
+            setisDownloadBtnPressed(false);
+        }
+    }, 35000);
 
     ws.onopen = () => {
         ws.send(JSON.stringify({
             type: 'start',
             language: language,
-            code: code,
-            stdin: inputCode
+            code: activeCode,
+            stdin: activeInput
         }));
     };
 
     ws.onmessage = async (event) => {
-        const msg = JSON.parse(event.data);
+        let msg;
+        try {
+            msg = JSON.parse(event.data);
+        } catch (_) {
+            return;
+        }
         if (!xtermInstanceRef.current) return;
         const term = xtermInstanceRef.current.terminal;
 
         if (msg.type === 'stdout' || msg.type === 'stderr') {
+            if (msg.type === 'stdout') hasReceivedStdout = true;
+            if (msg.type === 'stderr') hasReceivedStderr = true;
             const lines = msg.data.split('\n');
             let dataToFormat = lines.join('\r\n').replace(/\r\r\n/g, '\r\n');
             
@@ -357,30 +461,43 @@ const CodeEditor = ({
             }
             
             term.write(dataToFormat);
-            
             setOutput(prev => prev + msg.data);
         } else if (msg.type === 'exit') {
-            term.write(`\r\n\x1b[33m[Process exited with code ${msg.code}]\x1b[0m\r\n`);
+            executionFinished = true;
+            if (execTimeoutId) clearTimeout(execTimeoutId);
+
+            if (msg.code === 0 && !hasReceivedStdout && !hasReceivedStderr) {
+                term.write(`\x1b[90m(Program executed successfully with no output)\x1b[0m\r\n`);
+            }
+
+            const statusText = msg.status && msg.status !== 'Accepted' && msg.status !== 'Completed' ? ` [${msg.status}]` : '';
+            const timeText = msg.time ? ` in ${msg.time}s` : '';
+            const memText = msg.memory ? ` | Memory: ${Math.round(msg.memory)}KB` : '';
+            const exitColor = msg.code === 0 ? '\x1b[32m' : '\x1b[33m';
+            term.write(`\r\n${exitColor}[Process exited with code ${msg.code !== undefined ? msg.code : 0}${statusText}${timeText}${memText}]\x1b[0m\r\n`);
+            
             setIsEditorReadOnly(false);
             setLoadingActionRun(null);
             setisDownloadBtnPressed(false);
             
-             if (isLoggedIn) {
+            if (isLoggedIn) {
                await getRunCodeCount(language);
-             }
+            }
         }
     };
 
     ws.onerror = (error) => {
-        if (xtermInstanceRef.current) {
-            xtermInstanceRef.current.terminal.write(`\r\n\x1b[31m[WebSocket connection failed. Ensure backend is running and WS is configured correctly.]\x1b[0m\r\n`);
-        }
-        setIsEditorReadOnly(false);
-        setLoadingActionRun(null);
-        setisDownloadBtnPressed(false);
+        if (execTimeoutId) clearTimeout(execTimeoutId);
+        // Fall back seamlessly to HTTP API execution
+        runHttpFallback();
     };
 
     ws.onclose = () => {
+        if (execTimeoutId) clearTimeout(execTimeoutId);
+        if (!executionFinished && !hasReceivedStdout && !hasReceivedStderr) {
+            runHttpFallback();
+            return;
+        }
         setIsEditorReadOnly(false);
         setLoadingActionRun(null);
         setisDownloadBtnPressed(false);
@@ -501,11 +618,18 @@ const CodeEditor = ({
 
   const generateCodeMain = async () => {
     if (!isLoggedIn) {
-      navigate("/login");
-      return;
+      const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
+      if (!token) {
+        navigate("/login");
+        return;
+      }
     }
 
     if (!language) return;
+    const targetLangId = normalizeLanguageId(language);
+    const targetLangName = getLanguageDisplayName(language);
+
+    const activeCode = (editorRef.current ? editorRef.current.getValue() : code) || "";
 
     const Swal = await getSwal();
 
@@ -513,16 +637,18 @@ const CodeEditor = ({
       title: "Generate Code",
       html: `
       <textarea id="swal-input1" class="swal2-textarea !w-[82%]" placeholder="e.g., simple calculator"></textarea>
-      <label class="flex justify-center mt-3">
+      <label class="flex justify-center mt-3 cursor-pointer select-none">
         <input type="checkbox" id="improvePrompt" class="mr-2"> Improve Prompt
       </label>
     `,
       focusConfirm: false,
       showCancelButton: true,
       confirmButtonText: "Generate",
+      cancelButtonText: "Cancel",
       preConfirm: () => {
-        const prompt = document.getElementById("swal-input1").value.trim();
-        const improve = document.getElementById("improvePrompt").checked;
+        const promptInput = document.getElementById("swal-input1");
+        const prompt = promptInput ? promptInput.value.trim() : "";
+        const improve = document.getElementById("improvePrompt")?.checked || false;
         if (!prompt) {
           Swal.showValidationMessage(
             "This field is mandatory! Please enter a prompt."
@@ -536,9 +662,11 @@ const CodeEditor = ({
         const checkbox = modal.querySelector("#improvePrompt");
         const confirmBtn = modal.querySelector(".swal2-confirm");
 
-        checkbox.addEventListener("change", () => {
-          confirmBtn.textContent = checkbox.checked ? "Improve" : "Generate";
-        });
+        if (checkbox && confirmBtn) {
+          checkbox.addEventListener("change", () => {
+            confirmBtn.textContent = checkbox.checked ? "Improve" : "Generate";
+          });
+        }
 
         modal.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && e.ctrlKey) {
@@ -552,12 +680,30 @@ const CodeEditor = ({
 
     if (!result) return;
 
+    // Step 16: Existing Code Protection
+    if (activeCode.trim().length > 0) {
+      const confirmResult = await Swal.fire({
+        title: "Replace existing code?",
+        text: "The generated code will replace the current editor content.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Replace",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+      });
+      if (!confirmResult.isConfirmed) {
+        return;
+      }
+    }
+
     let finalPrompt = result.prompt;
 
+    // Step 13: Optional Improve Prompt
     if (result.improve) {
       Swal.fire({
         title: "Improving Prompt...",
-        html: "Please wait while we generate new ideas.",
+        html: `Generating suggestions for ${targetLangName}...`,
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading();
@@ -566,82 +712,76 @@ const CodeEditor = ({
 
       try {
         const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-        if (!token) throw new Error("Authentication token missing.");
+        const headers = {
+          "Content-Type": "application/json",
+        };
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
 
         const response = await apiFetch(`${GENAI_API_URL}/improve-prompt`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
+          headers,
           body: JSON.stringify({
             topic: finalPrompt,
-            language: language,
+            language: targetLangId,
           }),
         });
 
-        const json = await response.json();
+        if (response.ok) {
+          const json = await response.json();
+          if (json.prompts && Object.keys(json.prompts).length > 0) {
+            const prompts = Object.values(json.prompts);
+            const selectedPrompt = await new Promise((resolve) => {
+              const promptsHtml = prompts
+                .map(
+                  (prompt, index) => `
+                <div class="flex items-center justify-between border border-gray-200 dark:border-gray-700 p-[10px] rounded-md mb-[10px]">
+                  <p class="flex-grow select-text text-left m-0">${prompt}</p>
+                  <button class="swal2-confirm swal2-styled select-prompt-btn ml-[15px] py-[10px] px-[12px]" data-index="${index}" title="Select this prompt">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+                </div>
+              `
+                )
+                .join("");
 
-        if (!json.prompts || Object.keys(json.prompts).length === 0) {
-          const errMsg = json.error || "Failed to generate improved prompts.";
-          await Swal.fire(
-            "Error",
-            errMsg,
-            "error"
-          );
-          return;
-        }
-
-        const prompts = Object.values(json?.prompts);
-        const selectedPrompt = await new Promise((resolve) => {
-          const promptsHtml = prompts
-            .map(
-              (prompt, index) => `
-            <div class="flex items-center justify-between border border-gray-200 p-[10px] rounded-md mb-[10px]">
-              <p class="flex-grow select-text text-left m-0">${prompt}</p>
-              <button class="swal2-confirm swal2-styled select-prompt-btn ml-[15px] py-[10px] px-[12px]" data-index="${index}" title="Select this prompt">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </button>
-            </div>
-          `
-            )
-            .join("");
-
-          Swal.fire({
-            title: "Select an Improved Prompt",
-            html: `<div>${promptsHtml}</div>`,
-            showConfirmButton: false,
-            showCancelButton: true,
-            allowOutsideClick: false,
-            cancelButtonText: "Cancel",
-            didOpen: () => {
-              const promptButtons =
-                document.querySelectorAll(".select-prompt-btn");
-              promptButtons.forEach((button) => {
-                button.addEventListener("click", () => {
-                  const index = button.getAttribute("data-index");
-                  if (index !== null) {
-                    resolve(prompts[parseInt(index, 10)]);
-                    Swal.close();
-                  }
-                });
+              Swal.fire({
+                title: `Select an Improved ${targetLangName} Prompt`,
+                html: `<div>${promptsHtml}</div>`,
+                showConfirmButton: false,
+                showCancelButton: true,
+                allowOutsideClick: false,
+                cancelButtonText: "Cancel",
+                didOpen: () => {
+                  const promptButtons =
+                    document.querySelectorAll(".select-prompt-btn");
+                  promptButtons.forEach((button) => {
+                    button.addEventListener("click", () => {
+                      const index = button.getAttribute("data-index");
+                      if (index !== null) {
+                        resolve(prompts[parseInt(index, 10)]);
+                        Swal.close();
+                      }
+                    });
+                  });
+                },
+              }).then((res) => {
+                if (res.dismiss) {
+                  resolve(null);
+                }
               });
-            },
-          }).then((result) => {
-            if (result.dismiss) {
-              resolve(null);
+            });
+
+            if (selectedPrompt) {
+              finalPrompt = selectedPrompt;
             }
-          });
-        });
-
-        if (!selectedPrompt) return;
-
-        finalPrompt = selectedPrompt;
-      } catch {
-        await Swal.fire("Error", "Failed to improve prompt.", "error");
-        return;
+          }
+        }
+      } catch (err) {
+        console.warn("Improve prompt failed, falling back to original prompt:", err);
       }
     }
 
@@ -651,76 +791,113 @@ const CodeEditor = ({
 
     try {
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
-      if (!token) throw new Error("Authentication token missing.");
+      const headers = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      if (activeCode.trim().length > 0) {
+        setCodeSnapshot(activeCode);
+      }
+
+      const langConfig = getLanguageConfig(language);
+
+      const requestPayload = {
+        prompt: finalPrompt,
+        problem_description: finalPrompt,
+        language: langConfig.id,
+        selectedLanguage: langConfig.name,
+        languageId: langConfig.id,
+        monacoId: langConfig.monacoId,
+        fileExtension: langConfig.extension,
+        executionProvider: langConfig.executionProvider,
+        runtime: langConfig.runtime,
+        compilerInfo: langConfig.compilerInfo,
+        inputRequirements: langConfig.stdinSupported,
+        currentCode: activeCode.trim() ? activeCode : undefined,
+        code: activeCode.trim() ? activeCode : undefined,
+        improvePrompt: Boolean(result.improve),
+        validateAndRepair: true,
+        stream: false,
+      };
 
       const response = await apiFetch(`${GENAI_API_URL}/generate_code`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...headers,
+          Accept: "application/json",
         },
-        body: JSON.stringify({
-          problem_description: finalPrompt,
-          language: language,
-        }),
+        body: JSON.stringify(requestPayload),
       });
 
-      if (!response.ok || !response.body) {
-        throw new Error("Failed to generate code.");
+      if (!response.ok) {
+        let errMessage = "Failed to generate code.";
+        try {
+          const errJson = await response.json();
+          if (errJson?.error) errMessage = errJson.error;
+        } catch (_) {}
+        throw new Error(errMessage);
       }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder("utf-8");
-      let generatedCode = "";
-      let isPrevCode = false;
+      const contentType = response.headers.get("content-type") || "";
+      let finalGeneratedCode = "";
+      let isRepaired = false;
+      let isValidated = false;
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        if (!isPrevCode) {
-          setLoadingActionGen("generate");
-          setCode("");
-          isPrevCode = true;
+      if (contentType.includes("application/json")) {
+        const json = await response.json();
+        if (!json.success && json.error) {
+          throw new Error(json.error);
         }
-
-        let chunk = decoder.decode(value, { stream: true });
-        
-        // Strip markdown backticks to prevent AI hallucinations polluting the editor
-        chunk = chunk.replace(/```([a-z0-9+#]*\n)?/gi, "").replace(/```/g, "");
-        
-        generatedCode += chunk;
-
-        setCode((prev) => {
-          const updatedCode = prev + chunk;
-
-          setTimeout(() => {
-            const editor = editorRef.current;
-            const model = editor?.getModel();
-            const lineCount = model?.getLineCount?.();
-
-            if (lineCount) {
-              editor.revealLineInCenter(lineCount);
-            }
-          }, 0);
-
-          return updatedCode;
-        });
+        finalGeneratedCode = cleanMarkdownFences(json.code || "").trim();
+        isRepaired = Boolean(json.repaired);
+        isValidated = Boolean(json.validated);
+      } else {
+        const text = await response.text();
+        finalGeneratedCode = cleanMarkdownFences(text).trim();
       }
 
-      if (!generatedCode.trim()) {
+      if (!finalGeneratedCode) {
         Swal.fire({
           icon: "warning",
           text: "No code was generated. Please try again.",
           timer: 5000,
         });
+      } else {
+        setCode(finalGeneratedCode);
+        if (editorRef.current) {
+          editorRef.current.setValue(finalGeneratedCode);
+          const model = editorRef.current.getModel();
+          const lineCount = model?.getLineCount?.();
+          if (lineCount) {
+            editorRef.current.revealLineInCenter(lineCount);
+          }
+        }
+
+        if (isRepaired) {
+          Swal.fire({
+            icon: "info",
+            title: "Code Generated & Auto-Repaired",
+            text: `Initial compiler error was detected and automatically resolved for ${langConfig.name}.`,
+            timer: 3500,
+          });
+        } else if (isValidated) {
+          Swal.fire({
+            icon: "success",
+            title: "Code Generated & Validated",
+            text: `Successfully validated ${langConfig.name} code with ${langConfig.runtime} execution engine.`,
+            timer: 2000,
+          });
+        }
       }
 
       if (isLoggedIn) {
         await getGenerateCodeCount();
       }
     } catch (error) {
-      Swal.fire("Error", "Failed to generate code.", "error");
+      Swal.fire("Error", error.message || "Failed to generate code.", "error");
     } finally {
       setLoadingActionGen(null);
       setIsEditorReadOnly(false);
@@ -941,8 +1118,9 @@ const CodeEditor = ({
 
     try {
       const currentCode = (editorRef.current ? editorRef.current.getValue() : code) || "";
+      const normalizedLang = normalizeLanguageId(language);
       const load = JSON.stringify({
-        language,
+        language: normalizedLang,
         code: currentCode,
         title: finalTitle.trim(),
         expiryTime,
@@ -982,11 +1160,15 @@ const CodeEditor = ({
 
       const data = await response.json();
 
-      if (response.ok && data?.fileUrl) {
-        const shareId = (data.fileUrl || "").split("/").filter(Boolean).pop();
-        const shareableLink = getPublicShareUrl(shareId);
-        const whatsappMessage = `Check out my code from Online IDE:\n\n${shareableLink}`;
-        const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappMessage)}`;
+      if (response.ok && (data?.fileUrl || data?.shareId)) {
+        const shareId = data?.shareId || (data.fileUrl || "").split("/").filter(Boolean).pop();
+        const returnedUrl = data?.shareUrl;
+        const shareableLink =
+          (PUBLIC_APP_URL && !isPlaceholderDomain(PUBLIC_APP_URL))
+            ? getPublicShareUrl(shareId)
+            : (returnedUrl && !returnedUrl.toLowerCase().includes("your-production-domain") && !returnedUrl.includes("localhost")
+                ? returnedUrl
+                : getPublicShareUrl(shareId));
 
         if (isLoggedIn) {
           try {
@@ -998,70 +1180,11 @@ const CodeEditor = ({
 
         Swal.close();
 
-        Swal.fire({
-          icon: "success",
-          title: "Share Link Generated!",
-          html: `
-            <p class="mb-2 text-sm text-gray-600 dark:text-gray-300">Your code is accessible via the link below (click link to open):</p>
-            <div class="bg-gray-100 dark:bg-neutral-800 text-neutral-800 dark:text-white p-3 rounded-lg text-sm font-mono break-all text-left border border-gray-300 dark:border-neutral-700 mb-3 shadow-inner">
-              <a href="${shareableLink}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline font-semibold flex items-center justify-between gap-1 group" title="Click to open link">
-                <span>${shareableLink}</span>
-                <span class="inline-block text-xs bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded font-sans shrink-0 ml-1 group-hover:bg-blue-200">Open ↗</span>
-              </a>
-            </div>
-            <div class="mb-3">
-              <a 
-                href="${whatsappUrl}" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#25D366] hover:bg-[#20ba5a] text-white font-medium text-sm transition-all shadow-sm cursor-pointer no-underline"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                  <path d="M13.601 2.326A7.854 7.854 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.933 7.933 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.898 7.898 0 0 0 13.6 2.326zM7.994 14.521a6.573 6.573 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.557 6.557 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592zm3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.099-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.729.729 0 0 0-.529.247c-.182.198-.691.677-.691 1.654 0 .977.71 1.916.81 2.049.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232z"/>
-                </svg>
-                Share on WhatsApp
-              </a>
-            </div>
-            <p class="text-xs text-gray-500">Expires in ${expiryTime} minutes.</p>
-          `,
-          showCancelButton: true,
-          showDenyButton: true,
-          confirmButtonText: "Copy Link",
-          denyButtonText: "Open Link",
-          cancelButtonText: "Done",
-          confirmButtonColor: "#10b981",
-          denyButtonColor: "#3b82f6",
-        }).then(async (result) => {
-          if (result.isConfirmed) {
-            let copied = false;
-            if (navigator.clipboard && window.isSecureContext) {
-              try {
-                await navigator.clipboard.writeText(shareableLink);
-                copied = true;
-              } catch (_) {}
-            }
-            if (!copied) {
-              const ta = document.createElement("textarea");
-              ta.value = shareableLink;
-              ta.style.position = "fixed";
-              ta.style.left = "-999999px";
-              document.body.appendChild(ta);
-              ta.focus();
-              ta.select();
-              document.execCommand("copy");
-              ta.remove();
-            }
-
-            Swal.fire({
-              title: "Link Copied!",
-              text: "The shareable link has been copied to your clipboard.",
-              icon: "success",
-              timer: 2000,
-              showConfirmButton: false,
-            });
-          } else if (result.isDenied) {
-            window.open(shareableLink, "_blank");
-          }
+        await showShareSuccessModal({
+          swal: Swal,
+          shareableLink,
+          expiryTime,
+          finalTitle,
         });
       } else {
         throw new Error(data?.error || "Failed to generate share link");
@@ -1545,7 +1668,7 @@ const CodeEditor = ({
       <div className="dark:bg-gray-800 dark:border-gray-700 bg-gray-300 rounded-t-lg p-2 flex justify-between items-center">
         <div className="flex items-center space-x-2">
           <BiTerminal className="ml-2 text-2xl" />
-          <h2 className="text-xl">Terminal</h2>
+          <h2 className="text-xl font-semibold">Terminal</h2>
         </div>
         <div className="flex space-x-2 mr-2">
           <FastReplyChips 
@@ -1618,7 +1741,7 @@ const CodeEditor = ({
           </h2>
         </div>
         <MonacoEditor
-          language={language === "mongodb" ? "javascript" : language}
+          language={getMonacoLanguageId(language)}
           value={code}
           onChange={(newValue) => setCode(newValue)}
           onMount={(editor) => {

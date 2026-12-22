@@ -1,0 +1,32 @@
+{
+  "watch": [
+    "server.js",
+    "routes/",
+    "controllers/",
+    "models/",
+    "middlewares/",
+    "config/",
+    "utils/",
+    "smtp/",
+    "services/"
+  ],
+  "ignore": [
+    "*.log",
+    "*.tmp",
+    "*.exe",
+    "*.o",
+    "*.vvp",
+    "*.vhd",
+    "*.v",
+    "*.m",
+    "*.jl",
+    "*.db",
+    "*.sqlite*",
+    "test*.js",
+    "test*",
+    "node_modules/",
+    ".git/",
+    "main.*"
+  ],
+  "ext": "js,json"
+}

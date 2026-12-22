@@ -1,0 +1,432 @@
+[
+  {
+    "id": 1,
+    "lang": "c",
+    "code": "#include <stdio.h>\nint main() { printf(\"Hello C\\n\"); return 0; }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello C",
+    "stderr": "",
+    "time": 3213
+  },
+  {
+    "id": 2,
+    "lang": "cpp",
+    "code": "#include <iostream>\nint main() { std::cout << \"Hello C++\\n\"; return 0; }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello C++",
+    "stderr": "",
+    "time": 3393
+  },
+  {
+    "id": 3,
+    "lang": "java",
+    "code": "public class Main { public static void main(String[] args) { System.out.println(\"Hello Java\"); } }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Java",
+    "stderr": "",
+    "time": 2088
+  },
+  {
+    "id": 4,
+    "lang": "python",
+    "code": "print(\"Hello Python\")",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Python",
+    "stderr": "",
+    "time": 2684
+  },
+  {
+    "id": 5,
+    "lang": "javascript",
+    "code": "console.log(\"Hello JavaScript\");",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello JavaScript",
+    "stderr": "",
+    "time": 2519
+  },
+  {
+    "id": 6,
+    "lang": "typescript",
+    "code": "const msg: string = \"Hello TypeScript\"; console.log(msg);",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello TypeScript",
+    "stderr": "",
+    "time": 4858
+  },
+  {
+    "id": 7,
+    "lang": "html",
+    "code": "<h1>Hello HTML</h1>",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "[Web Preview] HTML code is previewed directly in the browser preview frame.",
+    "stderr": "",
+    "time": 5
+  },
+  {
+    "id": 8,
+    "lang": "css",
+    "code": "body { color: red; }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "[Web Preview] CSS code is previewed directly in the browser preview frame.",
+    "stderr": "",
+    "time": 7
+  },
+  {
+    "id": 9,
+    "lang": "go",
+    "code": "package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"Hello Go\") }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Go",
+    "stderr": "",
+    "time": 5741
+  },
+  {
+    "id": 10,
+    "lang": "rust",
+    "code": "fn main() { println!(\"Hello Rust\"); }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Rust",
+    "stderr": "",
+    "time": 2742
+  },
+  {
+    "id": 11,
+    "lang": "csharp",
+    "code": "using System;\nclass Program { static void Main() { Console.WriteLine(\"Hello C#\"); } }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello C#",
+    "stderr": "",
+    "time": 2038
+  },
+  {
+    "id": 12,
+    "lang": "php",
+    "code": "<?php echo \"Hello PHP\\n\";",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello PHP",
+    "stderr": "",
+    "time": 1124
+  },
+  {
+    "id": 13,
+    "lang": "ruby",
+    "code": "puts \"Hello Ruby\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Ruby",
+    "stderr": "",
+    "time": 1142
+  },
+  {
+    "id": 14,
+    "lang": "swift",
+    "code": "print(\"Hello Swift\")",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Swift",
+    "stderr": "",
+    "time": 1106
+  },
+  {
+    "id": 15,
+    "lang": "kotlin",
+    "code": "fun main() { println(\"Hello Kotlin\") }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Kotlin",
+    "stderr": "WARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.intellij.util.containers.Unsafe\nWARNING: Please consider reporting this to the maintainers of class com.intellij.util.containers.Unsafe\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release",
+    "time": 6820
+  },
+  {
+    "id": 16,
+    "lang": "dart",
+    "code": "void main() { print(\"Hello Dart\"); }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Dart",
+    "stderr": "Info: Compiling with sound null safety.\nGenerated: /box/main.exe",
+    "time": 4017
+  },
+  {
+    "id": 17,
+    "lang": "scala",
+    "code": "object Main extends App { println(\"Hello Scala\") }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Scala",
+    "stderr": "",
+    "time": 3191
+  },
+  {
+    "id": 18,
+    "lang": "r",
+    "code": "cat(\"Hello R\\n\")",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello R",
+    "stderr": "",
+    "time": 3146
+  },
+  {
+    "id": 19,
+    "lang": "julia",
+    "code": "println(\"Hello Julia\")",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Julia",
+    "stderr": "",
+    "time": 4487
+  },
+  {
+    "id": 20,
+    "lang": "perl",
+    "code": "print \"Hello Perl\\n\";",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Perl",
+    "stderr": "",
+    "time": 1088
+  },
+  {
+    "id": 21,
+    "lang": "lua",
+    "code": "print(\"Hello Lua\")",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Lua",
+    "stderr": "",
+    "time": 1216
+  },
+  {
+    "id": 22,
+    "lang": "haskell",
+    "code": "main = putStrLn \"Hello Haskell\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Haskell",
+    "stderr": "[1 of 1] Compiling Main             ( main.hs, main.o )\nLinking main ...",
+    "time": 1533
+  },
+  {
+    "id": 23,
+    "lang": "elixir",
+    "code": "IO.puts \"Hello Elixir\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Elixir",
+    "stderr": "",
+    "time": 1349
+  },
+  {
+    "id": 24,
+    "lang": "erlang",
+    "code": "-module(main).\n-export([main/1]).\nmain(_) -> io:format(\"Hello Erlang~n\").",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Erlang",
+    "stderr": "",
+    "time": 1038
+  },
+  {
+    "id": 25,
+    "lang": "fsharp",
+    "code": "printfn \"Hello F#\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello F#",
+    "stderr": "",
+    "time": 3949
+  },
+  {
+    "id": 26,
+    "lang": "objective-c",
+    "code": "#import <Foundation/Foundation.h>\nint main(void) { @autoreleasepool { NSLog(@\"Hello Objective-C\"); } return 0; }",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": "2026-10-09 08:05:28.163 a.out[3:3] Hello Objective-C",
+    "time": 1638
+  },
+  {
+    "id": 27,
+    "lang": "vbnet",
+    "code": "Imports System\nModule Program\nSub Main()\nConsole.WriteLine(\"Hello VB.NET\")\nEnd Sub\nEnd Module",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello VB.NET",
+    "stderr": "Visual Basic.Net Compiler version 0.0.0.5943 (Mono 4.7 - tarball)\nCopyright (C) 2004-2010 Rolf Bjarne Kvinge. All rights reserved.\n\nAssembly 'Main, Version=0.0, Culture=neutral, PublicKeyToken=null' saved successfully to '/box/Main.exe'.\r\nCompilation successful\r\nCompilation took 00:00:00.5844960",
+    "time": 2166
+  },
+  {
+    "id": 28,
+    "lang": "bash",
+    "code": "echo \"Hello Bash\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Bash",
+    "stderr": "",
+    "time": 1314
+  },
+  {
+    "id": 29,
+    "lang": "powershell",
+    "code": "Write-Output \"Hello PowerShell\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello PowerShell",
+    "stderr": "",
+    "time": 1017
+  },
+  {
+    "id": 30,
+    "lang": "sql",
+    "code": "CREATE TABLE t(x INT); INSERT INTO t VALUES(42); SELECT * FROM t;",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "42",
+    "stderr": "",
+    "time": 1114
+  },
+  {
+    "id": 31,
+    "lang": "postgresql",
+    "code": "CREATE TABLE users (id SERIAL, name TEXT); INSERT INTO users (name) VALUES ('Alice'); SELECT * FROM users;",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "CREATE 0\r\nINSERT 1\r\nid | name \r\n---+------\r\n1  | Alice\r\n(1 row)",
+    "stderr": "",
+    "time": 4076
+  },
+  {
+    "id": 32,
+    "lang": "mysql",
+    "code": "SELECT \"Hello MySQL\" AS greeting;",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "greeting\r\nHello MySQL",
+    "stderr": "",
+    "time": 688
+  },
+  {
+    "id": 33,
+    "lang": "mql",
+    "code": "db.items.insertOne({ name: \"laptop\", price: 999 }); printjson(db.items.findOne());",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "sandbox_530d5be7_9433_49\n{\n  _id: ObjectId('6ac8a05719e279c2b45f5862'),\n  name: 'laptop',\n  price: 999\n}",
+    "stderr": "",
+    "time": 4775
+  },
+  {
+    "id": 34,
+    "lang": "assembly",
+    "code": "section .data\nmsg db \"Hello Assembly\", 10\nlen equ $ - msg\nsection .text\nglobal _start\n_start:\nmov edx, len\nmov ecx, msg\nmov ebx, 1\nmov eax, 4\nint 0x80\nmov eax, 1\nxor ebx, ebx\nint 0x80",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Assembly",
+    "stderr": "",
+    "time": 1763
+  },
+  {
+    "id": 35,
+    "lang": "fortran",
+    "code": "program hello\nprint *, \"Hello Fortran\"\nend program hello",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Fortran",
+    "stderr": "",
+    "time": 1107
+  },
+  {
+    "id": 36,
+    "lang": "cobol",
+    "code": "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. HELLO.\n       PROCEDURE DIVISION.\n           DISPLAY \"Hello COBOL\".\n           STOP RUN.",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello COBOL",
+    "stderr": "main.cob: 5: warning: line not terminated by a newline",
+    "time": 1247
+  },
+  {
+    "id": 37,
+    "lang": "lisp",
+    "code": "(write-line \"Hello Lisp\")",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Lisp",
+    "stderr": "",
+    "time": 1225
+  },
+  {
+    "id": 38,
+    "lang": "prolog",
+    "code": ":- initialization(main).\nmain :- write('Hello Prolog'), nl, halt.",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Prolog",
+    "stderr": "",
+    "time": 1576
+  },
+  {
+    "id": 39,
+    "lang": "matlab",
+    "code": "disp(\"Hello MATLAB\");",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello MATLAB",
+    "stderr": "",
+    "time": 1304
+  },
+  {
+    "id": 40,
+    "lang": "groovy",
+    "code": "println \"Hello Groovy\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Groovy",
+    "stderr": "",
+    "time": 3454
+  },
+  {
+    "id": 41,
+    "lang": "shell",
+    "code": "echo \"Hello Shell\"",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Shell",
+    "stderr": "",
+    "time": 1227
+  },
+  {
+    "id": 42,
+    "lang": "vhdl",
+    "code": "use std.textio.all;\nentity hello is\nend hello;\narchitecture behaviour of hello is\nbegin\n  process\n    variable l : line;\n  begin\n    write(l, string'(\"Hello VHDL\"));\n    writeline(output, l);\n    wait;\n  end process;\nend behaviour;",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello VHDL",
+    "stderr": "",
+    "time": 493
+  },
+  {
+    "id": 43,
+    "lang": "verilog",
+    "code": "module hello;\n  initial begin\n    $display(\"Hello Verilog\");\n    $finish;\n  end\nendmodule",
+    "status": "PASSED",
+    "exitCode": 0,
+    "stdout": "Hello Verilog\r\nmain.v:4: $finish called at 0 (1s)",
+    "stderr": "",
+    "time": 1882
+  }
+]

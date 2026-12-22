@@ -19,6 +19,7 @@ from utils import (
     is_human,
     get_redis_connection,
     valid_languages,
+    LANGUAGE_CANONICAL_MAP,
     SECRET_KEY,
     TEMP_FILE_URL,
     FILE_ID_RE,
@@ -82,7 +83,8 @@ DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shared_files
 
 def init_db():
     try:
-        with sqlite3.connect(DB_PATH) as conn:
+        conn = sqlite3.connect(DB_PATH, timeout=20)
+        try:
             cursor = conn.cursor()
             cursor.execute(
                 """
@@ -101,6 +103,8 @@ def init_db():
             cursor.execute("PRAGMA journal_mode = WAL")
             cursor.execute("PRAGMA synchronous = NORMAL")
             conn.commit()
+        finally:
+            conn.close()
     except Exception as e:
         logging.error(f"Failed to initialize SQLite DB: {e}")
 
@@ -110,7 +114,8 @@ init_db()
 
 def save_shared_file(share_id, title, code, language, expiry_time_str, expires_at):
     try:
-        with sqlite3.connect(DB_PATH) as conn:
+        conn = sqlite3.connect(DB_PATH, timeout=20)
+        try:
             cursor = conn.cursor()
             cursor.execute(
                 """
@@ -120,6 +125,8 @@ def save_shared_file(share_id, title, code, language, expiry_time_str, expires_a
                 (share_id, title, code, language, expiry_time_str, expires_at, datetime.now(timezone.utc).timestamp()),
             )
             conn.commit()
+        finally:
+            conn.close()
     except Exception as e:
         logging.error(f"SQLite save failed: {e}")
 
@@ -127,18 +134,29 @@ def save_shared_file(share_id, title, code, language, expiry_time_str, expires_a
 def get_shared_file(share_id):
     try:
         now = datetime.now(timezone.utc).timestamp()
-        with sqlite3.connect(DB_PATH) as conn:
+        conn = sqlite3.connect(DB_PATH, timeout=20)
+        try:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT title, code, language, expiry_time, expires_at FROM shared_files WHERE share_id = ?",
                 (share_id,),
             )
             row = cursor.fetchone()
+            # Fallback matching by UUID suffix if not found by exact share_id
+            if not row and len(share_id) >= 36:
+                uuid_part = share_id[-36:]
+                cursor.execute(
+                    "SELECT title, code, language, expiry_time, expires_at FROM shared_files WHERE share_id LIKE ?",
+                    (f"%{uuid_part}",),
+                )
+                row = cursor.fetchone()
             if not row:
                 return None, False
             title, code, language, formatted_expiry_time, expires_at = row
             if expires_at <= now:
                 cursor.execute("DELETE FROM shared_files WHERE share_id = ?", (share_id,))
+                if len(share_id) >= 36:
+                    cursor.execute("DELETE FROM shared_files WHERE share_id LIKE ?", (f"%{share_id[-36:]}",))
                 conn.commit()
                 return None, True
             return {
@@ -147,6 +165,8 @@ def get_shared_file(share_id):
                 "language": language,
                 "expiry_time": formatted_expiry_time,
             }, False
+        finally:
+            conn.close()
     except Exception as e:
         logging.error(f"SQLite get failed: {e}")
         return None, False
@@ -154,10 +174,16 @@ def get_shared_file(share_id):
 
 def delete_shared_file_db(share_id):
     try:
-        with sqlite3.connect(DB_PATH) as conn:
+        conn = sqlite3.connect(DB_PATH, timeout=20)
+        try:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM shared_files WHERE share_id = ?", (share_id,))
+            if len(share_id) >= 36:
+                uuid_part = share_id[-36:]
+                cursor.execute("DELETE FROM shared_files WHERE share_id LIKE ?", (f"%{uuid_part}",))
             conn.commit()
+        finally:
+            conn.close()
     except Exception as e:
         logging.error(f"SQLite delete failed: {e}")
 
@@ -233,6 +259,14 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/health", methods=["GET"])
+def health_check():
+    return jsonify({
+        "status": "ok",
+        "service": "tempfile"
+    }), 200
+
+
 @app.route("/temp-file-upload", methods=["POST"])
 @limiter.limit("10 per minute")
 @token_required
@@ -293,16 +327,17 @@ def upload_file():
             return jsonify({"error": "language must be a string"}), 400
 
         code = data["code"]
-        language = data["language"].strip().lower()
+        raw_language = data["language"].strip().lower()
         title = data["title"][:200].strip()
 
         if not title:
             return jsonify({"error": "title cannot be blank or whitespace-only"}), 400
 
+        language = LANGUAGE_CANONICAL_MAP.get(raw_language, raw_language)
         if language not in valid_languages:
-            logging.warning(f"[{g.request_id}] Unsupported language: {language}")
+            logging.warning(f"[{g.request_id}] Unsupported language: {raw_language}")
             return (
-                jsonify({"error": f"Unsupported language."}),
+                jsonify({"error": "Unsupported language."}),
                 400,
             )
 
@@ -347,12 +382,29 @@ def upload_file():
 
         file_url = f"{TEMP_FILE_URL}/file/{language}-{file_id}"
 
+        # Resolve frontend base URL from request origin/referer or FRONTEND_URL env var
+        frontend_origin = request.headers.get("Origin") or ""
+        if not frontend_origin:
+            referer = request.headers.get("Referer") or ""
+            if referer:
+                from urllib.parse import urlparse
+                parsed = urlparse(referer)
+                if parsed.scheme and parsed.netloc:
+                    frontend_origin = f"{parsed.scheme}://{parsed.netloc}"
+        if not frontend_origin or "your-production-domain" in frontend_origin.lower():
+            frontend_origin = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+
+        share_url = f"{frontend_origin}/share/{language}-{file_id}"
+
         logging.info(f"[{g.request_id}] Successfully created file {language}-{file_id}")
 
         return jsonify(
             {
                 "message": "Code uploaded successfully",
                 "fileUrl": file_url,
+                "shareId": f"{language}-{file_id}",
+                "shareUrl": share_url,
+                "share_url": share_url,
                 "expiry_time": formatted_expiry_time,
             }
         )
@@ -362,13 +414,18 @@ def upload_file():
         return jsonify({"error": "An unexpected error occurred"}), 500
 
 
-@app.route("/file/<shareId>", methods=["GET"])
-@limiter.limit("60 per minute")
+@app.route("/file/<path:shareId>", methods=["GET"])
+@limiter.limit("300 per minute")
 def get_file(shareId):
-    safe_share_id = shareId[:80]
-    if not FILE_ID_RE.match(safe_share_id):
-        logging.warning(f"[{g.request_id}] Invalid shareId format (sanitised)")
-        return jsonify({"error": "Invalid file identifier"}), 400
+    safe_share_id = shareId[:100].strip()
+    if safe_share_id.startswith("share/"):
+        safe_share_id = safe_share_id[6:]
+    safe_share_id = safe_share_id.strip("/")
+
+    match = FILE_ID_RE.match(safe_share_id)
+    if not match:
+        logging.warning(f"[{g.request_id}] Invalid shareId format (sanitised): {safe_share_id}")
+        return jsonify({"error": "Invalid file identifier", "message": "Invalid file identifier"}), 400
 
     shareId = safe_share_id
     logging.info(f"[{g.request_id}] Received request to get file: {shareId}")
@@ -378,14 +435,20 @@ def get_file(shareId):
     try:
         header_shareId = request.headers.get("X-File-ID")
 
-        if header_shareId and header_shareId != shareId:
-            logging.warning(
-                f"[{g.request_id}] Redirecting mismatched file id: {header_shareId} vs {shareId}"
-            )
-            return redirect(url_for("index"))
+        if header_shareId:
+            clean_header_id = header_shareId.strip()
+            if clean_header_id.startswith("share/"):
+                clean_header_id = clean_header_id[6:]
+            if clean_header_id.lower() != shareId.lower():
+                logging.warning(
+                    f"[{g.request_id}] Redirecting mismatched file id: {header_shareId} vs {shareId}"
+                )
+                return redirect(url_for("index"))
 
-        language, file_id = shareId.split("-", 1)
-        file_key = f"file:{language}-{file_id}:data"
+        file_id = match.group(2)
+        lang_prefix = match.group(1)
+        language = lang_prefix[:-1].lower() if lang_prefix else None
+        file_key = f"file:{shareId}:data"
         file_data = None
         is_expired = False
 
@@ -394,6 +457,12 @@ def get_file(shareId):
                 raw_data = redis_client.get(file_key)
                 if raw_data:
                     file_data = json.loads(raw_data)
+                elif not lang_prefix:
+                    keys = redis_client.keys(f"file:*-{file_id}:data")
+                    if keys:
+                        raw_data = redis_client.get(keys[0])
+                        if raw_data:
+                            file_data = json.loads(raw_data)
             except Exception as e:
                 logging.warning(f"Redis get failed: {e}")
 
@@ -402,13 +471,23 @@ def get_file(shareId):
             file_data, is_expired = get_shared_file(shareId)
 
         # If still not found and not marked expired, check in-memory store
-        if not file_data and not is_expired and file_key in _memory_store:
-            entry = _memory_store[file_key]
-            if entry["expires"] > datetime.now(timezone.utc).timestamp():
-                file_data = entry["data"]
-            else:
-                _memory_store.pop(file_key, None)
-                is_expired = True
+        if not file_data and not is_expired:
+            if file_key in _memory_store:
+                entry = _memory_store[file_key]
+                if entry["expires"] > datetime.now(timezone.utc).timestamp():
+                    file_data = entry["data"]
+                else:
+                    _memory_store.pop(file_key, None)
+                    is_expired = True
+            elif not lang_prefix:
+                for k, entry in list(_memory_store.items()):
+                    if k.endswith(f"-{file_id}:data"):
+                        if entry["expires"] > datetime.now(timezone.utc).timestamp():
+                            file_data = entry["data"]
+                        else:
+                            _memory_store.pop(k, None)
+                            is_expired = True
+                        break
 
         if is_expired:
             logging.info(f"[{g.request_id}] Key expired: {file_key}")
@@ -426,7 +505,7 @@ def get_file(shareId):
         return jsonify({"error": "An unexpected error occurred"}), 500
 
 
-@app.route("/file/<file_id>/delete", methods=["DELETE"])
+@app.route("/file/<path:file_id>/delete", methods=["DELETE"])
 @limiter.limit("10 per minute")
 @token_required
 def delete_file(file_id):
@@ -439,18 +518,26 @@ def delete_file(file_id):
         )
         abort(403, description="reCAPTCHA verification failed.")
 
-    safe_id = file_id[:80]
-    if not FILE_ID_RE.match(safe_id):
-        logging.warning(f"[{g.request_id}] Invalid file_id format (sanitised)")
+    safe_id = file_id[:100].strip()
+    if safe_id.startswith("share/"):
+        safe_id = safe_id[6:]
+    safe_id = safe_id.strip("/")
+
+    match = FILE_ID_RE.match(safe_id)
+    if not match:
+        logging.warning(f"[{g.request_id}] Invalid file_id format (sanitised): {safe_id}")
         return jsonify({"error": "Invalid file identifier"}), 400
 
-    language, uuid_part = safe_id.split("-", 1)
-    file_key = f"file:{language}-{uuid_part}:data"
+    file_key = f"file:{safe_id}:data"
 
     redis_client = get_redis_connection()
     if redis_client:
         try:
             redis_client.delete(file_key)
+            if not match.group(1):
+                keys = redis_client.keys(f"file:*-{match.group(2)}:data")
+                for k in keys:
+                    redis_client.delete(k)
         except Exception as e:
             logging.warning(f"Redis delete failed: {e}")
 

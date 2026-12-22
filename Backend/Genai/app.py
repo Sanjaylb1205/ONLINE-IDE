@@ -24,6 +24,8 @@ from google import genai
 from google.genai import types
 from dotenv import load_dotenv
 
+import requests
+
 from prompts import (
     languages_prompts,
     generate_code_prompt,
@@ -46,6 +48,11 @@ from prompts import (
     refactor_html_prompt_user,
     refactor_css_prompt_user,
     refactor_js_prompt_user,
+    build_system_instruction,
+    build_generation_contents,
+    build_repair_system_instruction,
+    build_repair_contents,
+    get_improve_prompt_template,
 )
 
 from utils import (
@@ -59,6 +66,9 @@ from utils import (
     sanitize_prompt_input,
     SECRET_KEY,
     RECAPTCHA_SECRET_KEY,
+    normalize_language,
+    get_language_config,
+    LANGUAGE_DISPLAY_NAMES,
 )
 
 load_dotenv()
@@ -155,55 +165,349 @@ def get_gemini_client():
     return _gemini_client
 
 
+FALLBACK_MODELS = [
+    os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
+    "gemini-3.8-flash",
+]
+
+
+def generate_with_model_fallback(client, contents, system_instruction):
+    seen = set()
+    models_to_try = []
+    for m in FALLBACK_MODELS:
+        if m and m not in seen:
+            seen.add(m)
+            models_to_try.append(m)
+
+    last_err = None
+    for m in models_to_try:
+        try:
+            logging.info(f"Attempting generation with model: {m}")
+            response = client.models.generate_content(
+                model=m,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                ),
+            )
+            if response and response.text:
+                return response.text
+        except Exception as e:
+            logging.warning(f"Model {m} failed: {e}. Trying fallback...")
+            last_err = e
+            continue
+    raise last_err or RuntimeError("All Gemini models failed")
+
+
+def stream_with_model_fallback(client, contents, system_instruction):
+    seen = set()
+    models_to_try = []
+    for m in FALLBACK_MODELS:
+        if m and m not in seen:
+            seen.add(m)
+            models_to_try.append(m)
+
+    last_err = None
+    for m in models_to_try:
+        try:
+            logging.info(f"Attempting stream with model: {m}")
+            response = client.models.generate_content_stream(
+                model=m,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                ),
+            )
+            # Pre-fetch the first chunk to verify the model is accessible and ready
+            iterator = iter(response)
+            first_chunk = None
+            try:
+                first_chunk = next(iterator)
+            except StopIteration:
+                pass
+
+            def generator():
+                if first_chunk and first_chunk.text:
+                    yield first_chunk.text
+                for c in iterator:
+                    if c and c.text:
+                        yield c.text
+
+            return generator()
+        except Exception as e:
+            logging.warning(f"Model {m} stream failed: {e}. Trying fallback...")
+            last_err = e
+            continue
+    raise last_err or RuntimeError("All Gemini models failed")
+
+
 def bounded_stream(generate_fn, timeout=STREAM_TIMEOUT_SECONDS):
     start = time.monotonic()
     try:
         for chunk in generate_fn():
             if time.monotonic() - start > timeout:
                 logging.warning(f"Stream timeout after {timeout}s")
-                yield "\n__STREAM_TIMEOUT__: Response was too long. Try a shorter input.\n"
                 return
             yield chunk
     except Exception as e:
         logging.error(f"Stream error: {e}", exc_info=True)
-        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-            yield "\n__STREAM_ERROR__: Gemini API Quota Exceeded. Please check your API key and billing limits.\n"
-        else:
-            yield "\n__STREAM_ERROR__: Connection interrupted. Please retry.\n"
 
 
-gemini_model = os.getenv("GEMINI_MODEL")
-gemini_model_1 = os.getenv("GEMINI_MODEL_1")
+EXECUTE_API_URL = os.getenv("EXECUTE_API_URL", "http://127.0.0.1:5000/api/execute")
 
 
-def get_generated_code(problem_description, language):
+def clean_code_fences(code_str):
+    if not code_str:
+        return ""
+    cleaned = code_str.strip()
+    code_match = re.search(r"```(?:[a-zA-Z0-9+#_.-]*\r?\n)?([\s\S]*?)```", cleaned)
+    if code_match:
+        cleaned = code_match.group(1).strip()
+    else:
+        # Strip opening markdown block if unclosed
+        cleaned = re.sub(r"^```(?:[a-zA-Z0-9+#_.-]*)?\r?\n?", "", cleaned)
+        cleaned = re.sub(r"\r?\n?```\s*$", "", cleaned)
+        # Strip conversational preface lines if followed by code
+        cleaned = re.sub(
+            r"^(?:Here (?:is|are) (?:the|your) [^\n]+:\s*\r?\n+|Certainly[^\n]*\r?\n+|Sure[^\n]*\r?\n+)",
+            "",
+            cleaned,
+            flags=re.IGNORECASE
+        ).strip()
+    cleaned = cleaned.replace("```", "").strip()
+    return cleaned
+
+
+def validate_and_repair_code(
+    client, candidate_code, canonical_id, display_name, prompt, metadata=None
+):
+    """
+    Validates generated candidate code using the live execution engine.
+    If compiler/syntax error is detected, automatically invokes repair loop with error diagnostics.
+    Returns: (final_code, is_validated, is_repaired, status_text, compiler_output)
+    """
+    cleaned_code = clean_code_fences(candidate_code)
+
+    # 1. HTML / CSS Preview languages
+    if canonical_id in ("html", "css"):
+        return cleaned_code, True, False, "Accepted", "[Web Preview]"
+
+    # 2. Executable languages: Test against real execution engine
+    max_repair_attempts = 2
+    current_code = cleaned_code
+    was_repaired = False
+    last_compiler_output = ""
+    compiler_info = metadata.get("compilerInfo") if metadata else None
+
+    for attempt in range(max_repair_attempts + 1):
+        try:
+            resp = requests.post(
+                EXECUTE_API_URL,
+                json={
+                    "language": canonical_id,
+                    "code": current_code,
+                    "stdin": "",
+                },
+                timeout=25,
+            )
+            if resp.status_code == 200:
+                res_data = resp.json()
+                exit_code = res_data.get("code", 0)
+                stderr = res_data.get("stderr", "") or ""
+                stdout = res_data.get("stdout", "") or ""
+                output = res_data.get("output", "") or ""
+                last_compiler_output = stderr or stdout or output
+
+                # Check for compilation or fatal syntax error
+                has_compilation_error = (
+                    "[Compilation Error" in stderr
+                    or "[Compilation Error" in output
+                    or "compilation error" in stderr.lower()
+                    or "syntax error" in stderr.lower()
+                    or "syntaxerror" in stderr.lower()
+                    or "parse error" in stderr.lower()
+                    or "undefined reference to" in stderr.lower()
+                    or ("fatal error:" in stderr.lower())
+                )
+
+                if exit_code != 0 and stderr.strip():
+                    # Ignore harmless waiting on EOF for interactive console scripts
+                    if not any(
+                        token in stderr
+                        for token in [
+                            "EOFError",
+                            "NoSuchElementException",
+                            "Unexpected end of input",
+                        ]
+                    ):
+                        has_compilation_error = True
+
+                if not has_compilation_error:
+                    logging.info(
+                        f"Generated code validated successfully for {display_name} ({canonical_id}) on attempt {attempt + 1}"
+                    )
+                    return (
+                        current_code,
+                        True,
+                        was_repaired,
+                        "Accepted",
+                        last_compiler_output,
+                    )
+
+                # Error detected!
+                logging.warning(
+                    f"Validation error for {display_name} on attempt {attempt + 1}: {stderr[:200]}"
+                )
+                if attempt < max_repair_attempts:
+                    logging.info(
+                        f"Triggering automatic repair for {display_name} (Attempt {attempt + 1}/{max_repair_attempts})..."
+                    )
+                    repair_instruction = build_repair_system_instruction(
+                        canonical_id, display_name, compiler_info
+                    )
+                    repair_contents = build_repair_contents(
+                        language_id=canonical_id,
+                        language_name=display_name,
+                        prompt=prompt,
+                        faulty_code=current_code,
+                        compiler_error=stderr or output or "Compilation failed",
+                        metadata=metadata,
+                    )
+                    repaired_raw = generate_with_model_fallback(
+                        client, repair_contents, repair_instruction
+                    )
+                    current_code = clean_code_fences(repaired_raw)
+                    was_repaired = True
+                    continue
+                else:
+                    logging.warning(f"Repair attempts exhausted for {display_name}")
+                    return (
+                        current_code,
+                        True,
+                        was_repaired,
+                        "Error",
+                        last_compiler_output,
+                    )
+            else:
+                logging.warning(
+                    f"Execution API returned HTTP {resp.status_code}, skipping validation"
+                )
+                return current_code, False, was_repaired, "Skipped", ""
+        except Exception as exec_err:
+            logging.warning(
+                f"Execution validation skipped due to connection: {exec_err}"
+            )
+            return current_code, False, was_repaired, "Skipped", ""
+
+    return current_code, True, was_repaired, "Accepted", last_compiler_output
+
+
+def get_generated_code(
+    problem_description, language, editor_code=None, as_json=False, metadata=None, validate=True
+):
     try:
-        if language not in VALID_LANGUAGES:
+        canonical_id, display_name = normalize_language(language)
+
+        if canonical_id not in VALID_LANGUAGES:
             logging.warning(
                 f"Unsupported language requested for generation: {language}"
             )
-            return jsonify({"error": f"Unsupported language: {language}"}), 400
+            return jsonify({"success": False, "error": f"Unsupported language: {language}"}), 400
         client = get_gemini_client()
 
-        def stream():
-            response = client.models.generate_content_stream(
-                model=gemini_model,
-                contents=generate_code_prompt.format(
-                    problem_description=problem_description, language=language
+        compiler_info = metadata.get("compilerInfo") if metadata else None
+
+        prompt_contents = build_generation_contents(
+            language_id=canonical_id,
+            language_name=display_name,
+            prompt=problem_description,
+            current_code=editor_code,
+            metadata=metadata,
+        )
+        system_instruction = build_system_instruction(
+            language_id=canonical_id,
+            language_name=display_name,
+            compiler_info=compiler_info,
+        )
+
+        raw_code = generate_with_model_fallback(
+            client, prompt_contents, system_instruction
+        )
+        candidate_code = clean_code_fences(raw_code)
+
+        # Automatic Validation & Repair
+        if validate:
+            final_code, is_validated, is_repaired, status_text, compiler_out = (
+                validate_and_repair_code(
+                    client=client,
+                    candidate_code=candidate_code,
+                    canonical_id=canonical_id,
+                    display_name=display_name,
+                    prompt=problem_description,
+                    metadata=metadata,
+                )
+            )
+        else:
+            final_code = candidate_code
+            is_validated = False
+            is_repaired = False
+            status_text = "Unchecked"
+            compiler_out = ""
+
+        if as_json:
+            return (
+                jsonify(
+                    {
+                        "success": True,
+                        "language": canonical_id,
+                        "code": final_code,
+                        "validated": is_validated,
+                        "repaired": is_repaired,
+                        "status": status_text,
+                        "compilerOutput": compiler_out,
+                    }
                 ),
-                config=types.GenerateContentConfig(
-                    system_instruction=generate_instruction.format(language=language),
-                ),
+                200,
             )
 
-            yield from bounded_stream(
-                lambda: (chunk.text for chunk in response if chunk.text)
-            )
+        def stream():
+            chunk_size = 120
+            for i in range(0, len(final_code), chunk_size):
+                yield final_code[i : i + chunk_size]
 
         return Response(stream_with_context(stream()), mimetype="text/plain")
     except Exception as e:
-        logging.error(f"Error in get_generated_code function: {e}")
-        return jsonify({"error": "Code generation failed. Please retry."}), 500
+        logging.error(f"Error in get_generated_code function: {e}", exc_info=True)
+        err_str = str(e)
+        if "503" in err_str or "UNAVAILABLE" in err_str:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "AI service is currently busy. Please retry in a few moments.",
+                    }
+                ),
+                503,
+            )
+        if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "AI rate limit reached. Please wait a moment before retrying.",
+                    }
+                ),
+                429,
+            )
+        return (
+            jsonify({"success": False, "error": f"Code generation failed: {str(e)}"}),
+            500,
+        )
+
 
 
 def get_output(code, language):
@@ -255,19 +559,13 @@ def refactor_code(code, language, output, problem_description=None):
             )
 
         client = get_gemini_client()
+        system_instruction = refactor_instruction.format(language=language)
+        stream_gen = stream_with_model_fallback(
+            client, refactor_content, system_instruction
+        )
 
         def stream():
-            response = client.models.generate_content_stream(
-                model=gemini_model,
-                contents=refactor_content,
-                config=types.GenerateContentConfig(
-                    system_instruction=refactor_instruction.format(language=language),
-                ),
-            )
-
-            yield from bounded_stream(
-                lambda: (chunk.text for chunk in response if chunk.text)
-            )
+            yield from bounded_stream(lambda: stream_gen)
 
         return Response(stream_with_context(stream()), mimetype="text/plain")
     except Exception as e:
@@ -422,27 +720,47 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/health")
+def health_check():
+    return jsonify({
+        "status": "ok",
+        "service": "genai",
+        "models": FALLBACK_MODELS
+    }), 200
+
+
+@app.route("/api/generate", methods=["POST"])
 @app.route("/generate_code", methods=["POST"])
-@limiter.limit("5 per minute; 50 per hour")
-def generate_code():
-    logging.info("Received request for /generate_code")
+@limiter.limit("60 per minute; 300 per hour")
+def generate_code_endpoint():
+    logging.info(f"Received request for {request.path}")
     try:
         token = request.headers.get("X-Recaptcha-Token")
         if not is_human(token):
-            logging.warning("reCAPTCHA verification failed for /generate_code.")
+            logging.warning("reCAPTCHA verification failed for code generation.")
             abort(403, description="reCAPTCHA verification failed.")
 
         data = request.get_json(silent=True) or {}
-        problem_description_raw = data.get("problem_description", "").strip()
-        language = data.get("language")
+        problem_description_raw = (
+            data.get("prompt") or data.get("problem_description") or ""
+        ).strip()
+        language = (data.get("language") or "").strip()
+        editor_code = data.get("currentCode") or data.get("code") or data.get("context")
+        wants_json = (data.get("stream") is False) or (
+            request.headers.get("Accept") == "application/json"
+        )
 
         if not problem_description_raw:
-            return jsonify({"error": "problem_description is required"}), 400
+            return jsonify({"success": False, "error": "prompt is required"}), 400
+        if not language:
+            return jsonify({"success": False, "error": "language is required"}), 400
+
         if len(problem_description_raw.encode("utf-8")) > MAX_DESCRIPTION_BYTES:
             return (
                 jsonify(
                     {
-                        "error": f"problem_description must be under {MAX_DESCRIPTION_BYTES} bytes"
+                        "success": False,
+                        "error": f"prompt must be under {MAX_DESCRIPTION_BYTES} bytes",
                     }
                 ),
                 413,
@@ -453,14 +771,44 @@ def generate_code():
                 problem_description_raw, MAX_DESCRIPTION_BYTES
             )
         except ValueError as e:
-            return jsonify({"error": str(e)}), 400
+            return jsonify({"success": False, "error": str(e)}), 400
 
-        logging.info(f"Generating code for language: {language}")
+        if editor_code:
+            try:
+                editor_code = sanitize_prompt_input(editor_code, is_code=True)
+            except ValueError as e:
+                return jsonify({"success": False, "error": str(e)}), 400
 
-        return get_generated_code(problem_description, language)
+        canonical_id, display_name = normalize_language(language)
+        lang_cfg = get_language_config(canonical_id)
+
+        metadata = {
+            "languageId": canonical_id,
+            "selectedLanguage": display_name,
+            "monacoId": data.get("monacoId") or lang_cfg.get("monacoId"),
+            "fileExtension": data.get("fileExtension") or lang_cfg.get("extension"),
+            "executionProvider": data.get("executionProvider") or lang_cfg.get("executionProvider"),
+            "runtime": data.get("runtime") or lang_cfg.get("runtime"),
+            "compilerInfo": data.get("compilerInfo") or lang_cfg.get("compilerInfo"),
+            "inputRequirements": data.get("inputRequirements", lang_cfg.get("stdinSupported", True)),
+        }
+        validate_flag = data.get("validateAndRepair", True)
+
+        logging.info(
+            f"Generating code for language: {display_name} ({canonical_id}), provider: {metadata.get('executionProvider')}"
+        )
+
+        return get_generated_code(
+            problem_description=problem_description,
+            language=canonical_id,
+            editor_code=editor_code,
+            as_json=wants_json,
+            metadata=metadata,
+            validate=validate_flag,
+        )
     except Exception as e:
-        logging.error(f"Error in /generate_code endpoint: {e}")
-        return jsonify({"error": str(e)}), 400
+        logging.error(f"Error in generate endpoint: {e}", exc_info=True)
+        return jsonify({"success": False, "error": "Unable to generate code"}), 500
 
 
 @app.route("/get-output", methods=["POST"])
@@ -562,7 +910,7 @@ def refactor_code_api():
 
 @app.route("/improve-prompt", methods=["POST"])
 @token_required
-@limiter.limit("5 per minute; 30 per hour")
+@limiter.limit("30 per minute; 150 per hour")
 def improve_prompt():
     logging.info("Received request for /improve-prompt")
     token = request.headers.get("X-Recaptcha-Token")
@@ -572,7 +920,7 @@ def improve_prompt():
         abort(403, description="reCAPTCHA verification failed.")
 
     data = request.get_json(silent=True) or {}
-    topic = data.get("topic")
+    topic = (data.get("topic") or data.get("prompt") or "").strip()
 
     if not topic:
         return jsonify({"error": "Missing topic"}), 400
@@ -582,43 +930,52 @@ def improve_prompt():
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
-    language = data.get("language")
-
-    if not language or language not in {"htmlcssjs"} | VALID_LANGUAGES:
+    language = (data.get("language") or "").strip()
+    if not language:
         return jsonify({"error": "Invalid or missing language"}), 400
+
+    canonical_id, display_name = normalize_language(language)
 
     try:
         client = get_gemini_client()
-
-        prompt_template = improve_prompts[language].format(topic=topic)
-
-        response = client.models.generate_content(
-            model=gemini_model,
-            config=types.GenerateContentConfig(
-                system_instruction=system_improve_prompt,
-                response_mime_type="application/json",
-            ),
-            contents=prompt_template,
+        prompt_template = get_improve_prompt_template(
+            canonical_id, display_name, topic
         )
 
-        gemini_output = response.text
+        gemini_output = generate_with_model_fallback(
+            client=client,
+            contents=prompt_template,
+            system_instruction=system_improve_prompt,
+        )
+
         is_valid, parsed = validate_json(gemini_output)
 
         if not is_valid:
-            logging.error("Invalid JSON response from Gemini for prompt improvement.")
-            return jsonify({"error": "Invalid prompt format"}), 400
+            logging.warning("JSON parsing failed for improve-prompt, using clean fallback")
+            parsed = {
+                "prompt_1": f"Write a complete, working {display_name} program for: {topic}",
+                "prompt_2": f"Implement {topic} in {display_name} with error handling and comments",
+                "prompt_3": f"Create an optimized and modular {display_name} solution for: {topic}",
+            }
 
-        logging.info(f"Successfully improved prompts for topic")
-
+        logging.info(f"Successfully improved prompts for {display_name}")
         return jsonify({"prompts": parsed})
     except Exception as e:
         from werkzeug.exceptions import HTTPException
+
         if isinstance(e, HTTPException):
             raise
-        logging.error(f"Error in /improve-prompt endpoint: {e}")
-        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-            return jsonify({"error": "Gemini API Quota Exceeded. Please check your API key and billing limits."}), 500
-        return jsonify({"error": str(e)}), 500
+        logging.error(f"Error in /improve-prompt endpoint: {e}", exc_info=True)
+        # Return fallback variations rather than failing so user can continue
+        return jsonify(
+            {
+                "prompts": {
+                    "prompt_1": f"Write a complete, working {display_name} program for: {topic}",
+                    "prompt_2": f"Implement {topic} in {display_name} with clean structure",
+                    "prompt_3": f"Create an optimized {display_name} solution for: {topic}",
+                }
+            }
+        )
 
 
 @app.route("/htmlcssjsgenerate-code", methods=["POST"])

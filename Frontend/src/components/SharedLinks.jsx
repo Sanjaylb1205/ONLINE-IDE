@@ -15,6 +15,7 @@ import { HiRefresh } from "react-icons/hi";
 import { FiClipboard, FiArrowLeft, FiArrowRight } from "react-icons/fi";
 import { MdDone } from "react-icons/md";
 import { getSwal } from "../utils/swal";
+import { copyTextToClipboard } from "../utils/shareModal";
 
 const SharedLinks = () => {
   const [sharedLinks, setSharedLinks] = useState([]);
@@ -191,7 +192,8 @@ const SharedLinks = () => {
   const handleCopy = async (shareId) => {
     try {
       const url = getPublicShareUrl(shareId);
-      await navigator.clipboard.writeText(url.toString());
+      const copied = await copyTextToClipboard(url.toString());
+      if (!copied) throw new Error("Copy failed");
     } catch (err) {
       const Swal = await getSwal();
 
@@ -327,7 +329,7 @@ const SharedLinks = () => {
                   <div key={shareId} className="relative w-full">
                     <div className="flex justify-between items-center w-full">
                       <Link
-                        to={getPublicShareUrl(shareId)}
+                        to={`/share/${shareId.replace(/^share\//, "")}`}
                         aria-label={title}
                         title={`${title}\n${
                           new Date(expiryTime).toLocaleString() || ""

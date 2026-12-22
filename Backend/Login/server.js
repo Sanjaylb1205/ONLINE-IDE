@@ -12,18 +12,29 @@ const {
 const cors = require('cors');
 require('dotenv').config();
 
-const REQUIRED_ENV = ['MONGO_URI', 'JWT_SECRET', 'GOOGLE_CLIENT_ID', 'RECAPTCHA_SECRET_KEY',
-	'RECAPTCHA_THRESHOLD', 'TURNSTILE_SECRET_KEY', 'OTP_EMAIL_SERVICE', 'OTP_EMAIL_USER',
-	'OTP_EMAIL_PASS', 'RATE_LIMIT_REQUESTS',
-	'RATE_LIMIT_WINDOW', 'FRONTEND_URL', 'PORT', 'LOG_LEVEL',
-	'HIBP_ENABLED', 'HIBP_TIMEOUT', 'HIBP_CACHE_TTL'
-];
+process.on('uncaughtException', (err) => {
+	console.error('CRITICAL: Uncaught Exception caught by server handler:', err);
+});
 
-const missing = REQUIRED_ENV.filter(key => !process.env[key]);
-if (missing.length > 0) {
-	console.error('FATAL: Missing required environment variables:', missing.join(', '));
-	throw new Error(`Missing env vars: ${missing.join(', ')}`);
+process.on('unhandledRejection', (reason, promise) => {
+	console.error('CRITICAL: Unhandled Rejection caught by server handler:', reason);
+});
+
+const CRITICAL_ENV = ['MONGO_URI', 'JWT_SECRET'];
+const missingCritical = CRITICAL_ENV.filter(key => !process.env[key]);
+if (missingCritical.length > 0) {
+	console.error('FATAL: Missing critical environment variables:', missingCritical.join(', '));
+	throw new Error(`Missing critical env vars: ${missingCritical.join(', ')}`);
 }
+
+// Defaults for optional variables
+process.env.PORT = process.env.PORT || '5000';
+process.env.FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+process.env.RATE_LIMIT_REQUESTS = process.env.RATE_LIMIT_REQUESTS || '1000';
+process.env.RATE_LIMIT_WINDOW = process.env.RATE_LIMIT_WINDOW || '15 s';
+process.env.RECAPTCHA_THRESHOLD = process.env.RECAPTCHA_THRESHOLD || '0.0';
+process.env.LOG_LEVEL = process.env.LOG_LEVEL || 'info';
+process.env.HIBP_ENABLED = process.env.HIBP_ENABLED || 'false';
 
 const corsOptions = require('./config/corsOptions');
 const User = require('./models/User');
@@ -150,6 +161,21 @@ const PORT = process.env.PORT || 5000;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 
 const client = new OAuth2Client(GOOGLE_CLIENT_ID);
+
+const healthHandler = (req, res) => {
+	const mongoose = require('mongoose');
+	const isDbConnected = mongoose.connection.readyState === 1;
+	return res.status(isDbConnected ? 200 : 503).json({
+		status: isDbConnected ? 'ok' : 'degraded',
+		service: 'login',
+		database: isDbConnected ? 'connected' : 'unavailable',
+		uptime: process.uptime(),
+		timestamp: new Date().toISOString()
+	});
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
 app.get('/', (req, res) => {
 	res.sendFile(path.join(__dirname, 'templates/index.html'));
@@ -1826,6 +1852,12 @@ const { startMysqlIfNeeded } = require('./utils/mysqlServer');
 server.listen(PORT, async () => {
 	console.log(`Server running on port ${PORT}`);
 	try {
+		await checkAndConnectDB();
+		console.log('MongoDB connection initialized at server boot.');
+	} catch (err) {
+		console.error('Initial MongoDB connect error (will retry automatically):', err.message);
+	}
+	try {
 		await startMongoDBIfNeeded();
 	} catch (err) {
 		console.error('Error starting MongoDB automatically:', err);
@@ -1836,3 +1868,21 @@ server.listen(PORT, async () => {
 		console.error('Error starting MySQL automatically:', err);
 	}
 });
+
+const gracefulShutdown = async (signal) => {
+	console.log(`Received ${signal}. Shutting down server gracefully...`);
+	server.close(async () => {
+		try {
+			const mongoose = require('mongoose');
+			if (mongoose.connection.readyState !== 0) {
+				await mongoose.connection.close(false);
+				console.log('MongoDB connection closed.');
+			}
+		} catch (_) {}
+		process.exit(0);
+	});
+	setTimeout(() => process.exit(0), 5000);
+};
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
