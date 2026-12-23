@@ -16,18 +16,10 @@ async function sendOtpEmail(email, otp) {
 	const smtpUser = process.env.SMTP_USER || process.env.OTP_EMAIL_USER;
 	const smtpPass = process.env.SMTP_PASS || process.env.OTP_EMAIL_PASS;
 
-	if (!smtpUser || !smtpPass) {
-		console.error('[SMTP] Email sending failed: SMTP credentials are not configured in environment variables.');
-		throw new Error('Unable to send verification email. Please try again.');
-	}
+	const fromAddress = process.env.SMTP_FROM || (smtpUser ? `"Online IDE" <${smtpUser}>` : 'Online IDE <onboarding@resend.dev>');
 
-	const fromAddress = process.env.SMTP_FROM || `"Online IDE" <${smtpUser}>`;
-
-	const mailOptions = {
-		from: fromAddress,
-		to: email,
-		subject: 'Your Online IDE Verification Code',
-		text: `Hello,
+	const subject = 'Your Online IDE Verification Code';
+	const textBody = `Hello,
 
 Your verification code for Online IDE is:
 
@@ -38,8 +30,9 @@ This OTP will expire in 5 minutes.
 If you did not request this code, please ignore this email.
 
 Regards,
-Online IDE Team`,
-		html: `
+Online IDE Team`;
+
+	const htmlBody = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -107,7 +100,74 @@ Online IDE Team`,
   </table>
 </body>
 </html>
-		`,
+		`;
+
+	// 1. Prefer HTTPS Email APIs (port 443 — works on Railway/Render where SMTP ports are blocked)
+	const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+	if (resendApiKey) {
+		const resendFrom = (process.env.RESEND_FROM || 'Online IDE <onboarding@resend.dev>').trim();
+		const res = await fetch('https://api.resend.com/emails', {
+			method: 'POST',
+			headers: {
+				Authorization: `Bearer ${resendApiKey}`,
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({
+				from: resendFrom,
+				to: [email],
+				subject,
+				text: textBody,
+				html: htmlBody,
+			}),
+		});
+		if (!res.ok) {
+			const detail = await res.text().catch(() => '');
+			console.error(`[Resend] HTTP ${res.status} sending to ${email}:`, detail);
+			throw new Error('Unable to send verification email. Please try again.');
+		}
+		console.log(`[Resend] Verification code sent successfully to recipient: ${email}`);
+		return true;
+	}
+
+	const brevoApiKey = (process.env.BREVO_API_KEY || '').trim();
+	if (brevoApiKey) {
+		const senderEmail = (process.env.BREVO_FROM_EMAIL || smtpUser || '').trim();
+		const senderName = (process.env.BREVO_FROM_NAME || 'Online IDE').trim();
+		const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+			method: 'POST',
+			headers: {
+				'api-key': brevoApiKey,
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({
+				sender: { name: senderName, email: senderEmail },
+				to: [{ email }],
+				subject,
+				textContent: textBody,
+				htmlContent: htmlBody,
+			}),
+		});
+		if (!res.ok) {
+			const detail = await res.text().catch(() => '');
+			console.error(`[Brevo] HTTP ${res.status} sending to ${email}:`, detail);
+			throw new Error('Unable to send verification email. Please try again.');
+		}
+		console.log(`[Brevo] Verification code sent successfully to recipient: ${email}`);
+		return true;
+	}
+
+	// 2. Fallback to Nodemailer SMTP (local development / hosts with open SMTP ports)
+	if (!smtpUser || !smtpPass) {
+		console.error('[SMTP] Email sending failed: neither RESEND_API_KEY/BREVO_API_KEY nor SMTP credentials are configured.');
+		throw new Error('Unable to send verification email. Please try again.');
+	}
+
+	const mailOptions = {
+		from: fromAddress,
+		to: email,
+		subject,
+		text: textBody,
+		html: htmlBody,
 	};
 
 	let timerId;

@@ -157,7 +157,8 @@ const userSchema = new mongoose.Schema({
 			},
 			expiryTime: {
 				type: Date,
-				required: true,
+				default: null,
+				required: false,
 			},
 		}, ],
 		validate: [arr => arr.length <= 100, 'Too many shared links (max 100)'],

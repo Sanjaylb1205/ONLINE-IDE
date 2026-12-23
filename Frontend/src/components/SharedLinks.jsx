@@ -118,7 +118,7 @@ const SharedLinks = () => {
         const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
 
         const linkResponse = await apiFetch(
-          `${BACKEND_API_URL}/api/user/sharedLink/${shareId}`,
+          `${BACKEND_API_URL}/api/share/${encodeURIComponent(shareId)}`,
           {
             method: "DELETE",
             headers: {
@@ -127,15 +127,7 @@ const SharedLinks = () => {
           }
         );
 
-        const fileResponse = await apiFetch(
-          `${TEMP_SHARE_API_URL}/file/${shareId}/delete`,
-          {
-            method: "DELETE",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const fileResponse = linkResponse;
 
         if (!fileResponse.ok && !linkResponse.ok) {
           Swal.close();
@@ -332,7 +324,7 @@ const SharedLinks = () => {
                         to={`/share/${shareId.replace(/^share\//, "")}`}
                         aria-label={title}
                         title={`${title}\n${
-                          new Date(expiryTime).toLocaleString() || ""
+                          expiryTime ? new Date(expiryTime).toLocaleString() : "Permanent"
                         }`}
                         className={`w-full px-8 py-4 text-xl font-semibold ${colorClass} text-white text-center rounded-lg shadow-lg whitespace-nowrap overflow-hidden text-ellipsis hover:scale-105 transform transition-all duration-300 sm:px-6 sm:py-3 sm:text-lg md:px-8 md:py-4 lg:px-8 lg:py-4`}
                       >

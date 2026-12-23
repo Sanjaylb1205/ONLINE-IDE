@@ -1,3 +1,4 @@
+export const PRODUCTION_PUBLIC_URL = "https://online-ide-gilt-tau.vercel.app";
 export const PUBLIC_APP_URL = (import.meta.env.VITE_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
 
 /**
@@ -16,50 +17,63 @@ export const isPlaceholderDomain = (url) => {
 };
 
 /**
- * Returns the base URL for public share links.
- * 
- * - If VITE_PUBLIC_APP_URL is configured (e.g., your local IP or tunnel URL), it is used.
- * - Otherwise, seamlessly falls back to current window.location.origin.
+ * Checks whether a URL points to localhost, loopback, a private LAN IP, or Vite dev port.
+ */
+export const isLocalOrPrivateUrl = (url) => {
+  if (!url || typeof url !== "string") return true;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host === "[::1]" ||
+      parsed.port === "5173" ||
+      parsed.port === "5174"
+    ) {
+      return true;
+    }
+    if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)) {
+      return true;
+    }
+    return false;
+  } catch (_) {
+    return true;
+  }
+};
+
+/**
+ * Returns the permanent public HTTPS base URL for share links.
+ * Never returns localhost, 127.0.0.1, private LAN IPs, or dev server ports.
  */
 export const getShareBaseUrl = () => {
-  // If in browser and accessed via external domain/tunnel/mobile (not localhost):
-  if (typeof window !== "undefined" && window.location?.origin) {
-    const hostname = window.location.hostname;
-    const isLocalhost =
-      hostname === "localhost" ||
-      hostname === "127.0.0.1" ||
-      hostname === "[::1]";
-
-    if (!isLocalhost && !isPlaceholderDomain(window.location.origin)) {
-      return window.location.origin;
-    }
-  }
-
-  // If a valid public URL is configured (not empty and not a placeholder), use it
-  if (PUBLIC_APP_URL && !isPlaceholderDomain(PUBLIC_APP_URL)) {
+  if (
+    PUBLIC_APP_URL &&
+    PUBLIC_APP_URL.startsWith("https://") &&
+    !isPlaceholderDomain(PUBLIC_APP_URL) &&
+    !isLocalOrPrivateUrl(PUBLIC_APP_URL)
+  ) {
     return PUBLIC_APP_URL;
   }
 
-  // Fallback to current browser window origin
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return window.location.origin;
-  }
-
-  return "";
+  return PRODUCTION_PUBLIC_URL;
 };
 
 export const getPublicShareUrl = (shareId) => {
   const base = getShareBaseUrl();
   const cleanId = String(shareId || "").trim().replace(/^\/+/, "");
   const path = cleanId.startsWith("share/") ? cleanId : `share/${cleanId}`;
-  return base ? `${base}/${path}` : `/${path}`;
+  return `${base}/${path}`;
 };
 
 /**
- * Standard required share message format
+ * Standard WhatsApp & social share message format
  */
-export const generateShareMessage = (shareUrl) => {
-  return `🚀 Check out my code from ONLINE IDE!\n💻 View my code here:\n🔗 ${shareUrl}\n✨ Code. Create. Share.`;
+export const generateShareMessage = (shareUrl, languageName) => {
+  const langLine = languageName ? `\n\nLanguage: ${languageName}` : "";
+  return `Check out my code from ONLINE IDE!${langLine}\n\nOpen my code here:\n${shareUrl}`;
 };
 
 /**

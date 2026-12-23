@@ -1102,26 +1102,29 @@ const WorkspaceEditor = ({ isDarkMode }) => {
       "../utils/ShareLinkModal.js"
     );
 
-    if (!code || !language) {
+    const currentCodeForCheck = (editorRef.current ? editorRef.current.getValue() : code) || "";
+    if (!currentCodeForCheck.trim() || !language) {
       Swal.fire({
         icon: "error",
         title: "Missing Information",
-        text: "Please provide both code and language before uploading.",
+        text: "Please provide both code and language before sharing.",
       });
       return;
     }
 
-    if (code.trim().length > MAX_SIZE) {
+    if (currentCodeForCheck.length > MAX_SIZE) {
       return Swal.fire({
         title: "Error",
         text: `The ${
           language.charAt(0).toUpperCase() + language.slice(1)
-        } code exceeds the maximum allowed size of 500 KB.`,
+        } code exceeds the maximum allowed size of 5 MB.`,
         icon: "error",
         confirmButtonText: "OK",
       });
     }
 
+    const langConfig = getLanguageConfig(language);
+    const defaultFilename = langConfig.defaultFileName || `main${langConfig.extension || ".txt"}`;
     const defaultTitle = `${language}-untitled-${Math.random()
       .toString(36)
       .substring(2, 7)}`;
@@ -1149,11 +1152,12 @@ const WorkspaceEditor = ({ isDarkMode }) => {
       return;
     }
 
-    const title = document.getElementById("titleInput").value;
+    const title = document.getElementById("titleInput")?.value || "";
     const expiryTime =
       parseInt(
-        document.querySelector('input[name="expiryTime"]:checked').value
-      ) || 10;
+        document.querySelector('input[name="expiryTime"]:checked')?.value,
+        10
+      ) || 30;
 
     const finalTitle =
       title.slice(0, 60) ||
@@ -1171,76 +1175,54 @@ const WorkspaceEditor = ({ isDarkMode }) => {
     try {
       const currentCode = (editorRef.current ? editorRef.current.getValue() : code) || "";
       const normalizedLang = normalizeLanguageId(language);
-      const load = JSON.stringify({
-        language: normalizedLang,
-        code: currentCode,
-        title: finalTitle.trim(),
-        expiryTime,
-      });
-
       const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
 
-      if (!token) {
-        Swal.fire({
-          icon: "error",
-          title: "Not Logged In",
-          text: "Please log in to share code.",
-        });
-        return;
+      const headers = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
       }
 
-      const response = await apiFetch(
-        `${TEMP_SHARE_API_URL}/temp-file-upload`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: load,
-        }
-      );
-
-      if (!response.ok) {
-        let errText = "Failed to upload the code";
-        try {
-          const errData = await response.json();
-          errText = errData.error || errData.message || errText;
-        } catch (_) {}
-        throw new Error(errText);
-      }
-
-      const data = await response.json();
-
-      if (response.ok && (data?.fileUrl || data?.shareId)) {
-        const shareId = data?.shareId || (data.fileUrl || "").split("/").filter(Boolean).pop();
-        const returnedUrl = data?.shareUrl;
-        const shareableLink =
-          (PUBLIC_APP_URL && !isPlaceholderDomain(PUBLIC_APP_URL))
-            ? getPublicShareUrl(shareId)
-            : (returnedUrl && !returnedUrl.toLowerCase().includes("your-production-domain") && !returnedUrl.includes("localhost")
-                ? returnedUrl
-                : getPublicShareUrl(shareId));
-
-        if (isLoggedIn) {
-          try {
-            await saveSharedLinkCount(shareId, finalTitle, expiryTime);
-          } catch (err) {
-            console.error(err);
-          }
-        }
-
-        Swal.close();
-
-        await showShareSuccessModal({
-          swal: Swal,
-          shareableLink,
+      const response = await apiFetch(`${BACKEND_API_URL}/api/share`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          language: normalizedLang,
+          code: currentCode,
+          filename: defaultFilename,
+          title: finalTitle.trim(),
           expiryTime,
-          finalTitle,
-        });
-      } else {
-        throw new Error(data?.error || "Failed to generate share link");
+        }),
+      });
+
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (_) {
+        data = null;
       }
+
+      if (!response.ok || !data?.shareId) {
+        const hint = response.status === 404 ? " (Please restart Backend/Login so /api/share is loaded.)" : "";
+        throw new Error((data?.error || data?.message || `Failed to save shared code (HTTP ${response.status}).`) + hint);
+      }
+
+      const shareId = data.shareId;
+      const shareableLink = getPublicShareUrl(shareId);
+
+      // Refresh cached shared links list if logged in
+      sessionStorage.removeItem(SESSION_STORAGE_SHARELINKS_KEY);
+
+      Swal.close();
+
+      await showShareSuccessModal({
+        swal: Swal,
+        shareableLink,
+        expiryTime,
+        languageName: data.languageName || getLanguageDisplayName(normalizedLang),
+        finalTitle: data.title || finalTitle,
+      });
     } catch (err) {
       console.error(err);
       Swal.fire({

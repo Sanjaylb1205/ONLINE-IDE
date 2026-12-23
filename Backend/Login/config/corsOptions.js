@@ -5,6 +5,8 @@ const corsOptions = {
 		
 		const allowedOrigins = [
 			process.env.FRONTEND_URL,
+			process.env.PUBLIC_APP_URL,
+			'https://online-ide-gilt-tau.vercel.app',
 			'http://localhost:5173',
 			'http://localhost:5174',
 			'http://localhost:3000',
@@ -13,7 +15,12 @@ const corsOptions = {
 			'http://127.0.0.1:3000'
 		].filter(Boolean);
 
-		if (allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+		if (
+			allowedOrigins.includes(origin) ||
+			origin.endsWith('.vercel.app') ||
+			origin.startsWith('http://localhost:') ||
+			origin.startsWith('http://127.0.0.1:')
+		) {
 			return callback(null, true);
 		}
 

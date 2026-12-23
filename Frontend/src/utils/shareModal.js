@@ -56,9 +56,10 @@ export const showShareSuccessModal = async ({
   swal,
   shareableLink,
   expiryTime,
+  languageName,
   finalTitle,
 }) => {
-  const shareMessage = generateShareMessage(shareableLink);
+  const shareMessage = generateShareMessage(shareableLink, languageName);
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage)}`;
   const hasNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
@@ -147,7 +148,7 @@ ${escapeHtml(shareMessage)}
         }
       </div>
 
-      <p class="text-xs text-gray-500">Expires in ${expiryTime} minutes.</p>
+      <p class="text-xs text-gray-500">${expiryTime ? `Expires in ${expiryTime} minutes.` : 'Permanent public link.'}</p>
     `,
     showCancelButton: true,
     showDenyButton: true,

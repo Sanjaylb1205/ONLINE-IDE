@@ -122,6 +122,7 @@ egg-info/
 
 # Vercel
 vercel.json
+!Frontend/vercel.json
 
 # Compilation artifacts
 *.exe

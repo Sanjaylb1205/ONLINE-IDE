@@ -93,6 +93,7 @@ const folderRoutes = require('./routes/folders');
 const notificationRoutes = require('./routes/notifications');
 const chatRoutes = require('./routes/chatRoutes');
 const executeRoutes = require('./routes/execute');
+const shareRoutes = require('./routes/share');
 const settingsRoutes = require('./routes/settings');
 const supportRoutes = require('./routes/support');
 const userRoutes = require('./routes/user');
@@ -153,6 +154,7 @@ app.use('/api/folders', folderRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/execute', executeRoutes);
+app.use('/api/share', shareRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/user', userRoutes);
@@ -1727,10 +1729,10 @@ app.post('/api/user/sharedLinks', rateLimit, async (req, res) => {
 		}
 
 		const currentDate = new Date();
-		const expiredLinks = user.sharedLinks.filter((link) => new Date(link.expiryTime) <= currentDate);
+		const expiredLinks = user.sharedLinks.filter((link) => link.expiryTime && new Date(link.expiryTime) <= currentDate);
 
 		if (expiredLinks.length > 0) {
-			user.sharedLinks = user.sharedLinks.filter((link) => new Date(link.expiryTime) > currentDate);
+			user.sharedLinks = user.sharedLinks.filter((link) => !link.expiryTime || new Date(link.expiryTime) > currentDate);
 			await user.save();
 		}
 
@@ -1857,15 +1859,17 @@ server.listen(PORT, async () => {
 	} catch (err) {
 		console.error('Initial MongoDB connect error (will retry automatically):', err.message);
 	}
-	try {
-		await startMongoDBIfNeeded();
-	} catch (err) {
-		console.error('Error starting MongoDB automatically:', err);
-	}
-	try {
-		await startMysqlIfNeeded();
-	} catch (err) {
-		console.error('Error starting MySQL automatically:', err);
+	if (process.platform === 'win32') {
+		try {
+			await startMongoDBIfNeeded();
+		} catch (err) {
+			console.error('Error starting MongoDB automatically:', err);
+		}
+		try {
+			await startMysqlIfNeeded();
+		} catch (err) {
+			console.error('Error starting MySQL automatically:', err);
+		}
 	}
 });
 
