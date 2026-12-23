@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import MonacoEditor from "@monaco-editor/react";
 import {
-  BACKEND_API_URL,
+  SHARE_API_URL,
   getPublicShareUrl,
   generateShareMessage,
 } from "../utils/constants";
@@ -159,7 +159,7 @@ const ShareEditor = ({ isDarkMode }) => {
     setState((prev) => ({ ...prev, loading: true, notFound: false, errorMessage: "" }));
 
     try {
-      const response = await fetch(`${BACKEND_API_URL}/api/share/${encodeURIComponent(shareId)}`, {
+      const response = await fetch(`${SHARE_API_URL}/api/share/${encodeURIComponent(shareId)}`, {
         method: "GET",
         headers: {
           Accept: "application/json",

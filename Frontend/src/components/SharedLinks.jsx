@@ -6,6 +6,7 @@ import {
   LOCAL_STORAGE_USERNAME_KEY,
   LOCAL_STORAGE_LOGIN_KEY,
   BACKEND_API_URL,
+  SHARE_API_URL,
   TEMP_SHARE_API_URL,
   getPublicShareUrl,
 } from "../utils/constants";
@@ -118,7 +119,7 @@ const SharedLinks = () => {
         const token = localStorage.getItem(LOCAL_STORAGE_TOKEN_KEY);
 
         const linkResponse = await apiFetch(
-          `${BACKEND_API_URL}/api/share/${encodeURIComponent(shareId)}`,
+          `${SHARE_API_URL}/api/share/${encodeURIComponent(shareId)}`,
           {
             method: "DELETE",
             headers: {

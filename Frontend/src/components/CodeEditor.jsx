@@ -9,6 +9,7 @@ import {
   GENAI_API_URL,
   TEMP_SHARE_API_URL,
   BACKEND_API_URL,
+  SHARE_API_URL,
   MAX_SIZE,
   getPublicShareUrl,
   PUBLIC_APP_URL,
@@ -1183,7 +1184,7 @@ const CodeEditor = ({
         headers.Authorization = `Bearer ${token}`;
       }
 
-      const response = await apiFetch(`${BACKEND_API_URL}/api/share`, {
+      const response = await apiFetch(`${SHARE_API_URL}/api/share`, {
         method: "POST",
         headers,
         body: JSON.stringify({

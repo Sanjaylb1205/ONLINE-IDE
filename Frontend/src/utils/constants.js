@@ -1,4 +1,5 @@
 export const PRODUCTION_PUBLIC_URL = "https://online-ide-gilt-tau.vercel.app";
+export const PRODUCTION_BACKEND_URL = "https://online-ide-production.up.railway.app";
 export const PUBLIC_APP_URL = (import.meta.env.VITE_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
 
 /**
@@ -111,6 +112,24 @@ export const BACKEND_API_URL = resolveApiUrl(
   "/api-backend",
   "http://localhost:5000"
 );
+
+// Always route public share creation & retrieval to the persistent cloud backend
+// so links created from localhost AND production read/write the exact same MongoDB database.
+const resolveShareApiUrl = () => {
+  const candidates = [
+    import.meta.env.VITE_SHARE_API_URL,
+    import.meta.env.VITE_BACKEND_API_URL,
+  ];
+  for (const raw of candidates) {
+    const cleaned = (raw || "").trim().replace(/\/+$/, "");
+    if (cleaned && cleaned.startsWith("https://") && !isLocalOrPrivateUrl(cleaned) && !isPlaceholderDomain(cleaned)) {
+      return cleaned;
+    }
+  }
+  return PRODUCTION_BACKEND_URL;
+};
+
+export const SHARE_API_URL = resolveShareApiUrl();
 
 export const GENAI_API_URL = resolveApiUrl(
   import.meta.env.VITE_GEMINI_API_URL,
